@@ -28,6 +28,8 @@ if [[ -n "${PARRA_RELEASE_BUILD:-}" ]]; then
 fi
 cp Resources/Parra.icns Resources/MenuBarMic.png Parra.app/Contents/Resources/
 xcrun lipo -create "$build_dir"/Parra-* -output Parra.app/Contents/MacOS/Parra
+# Drop local symbols; they only help debuggers and add about a third to the binary.
+xcrun strip -x Parra.app/Contents/MacOS/Parra
 sign_args=(--force --sign "${PARRA_SIGN_IDENTITY:--}")
 if [[ -n "${PARRA_NOTARY_PROFILE:-}" ]]; then
     sign_args+=(--timestamp --options runtime)

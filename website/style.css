@@ -98,6 +98,7 @@ svg { display: block; }
 /* Headline */
 
 .intro {
+  z-index: 2;
   left: 0;
   right: 0;
   top: calc(128 * var(--u));
@@ -216,6 +217,7 @@ h1 em {
 /* Connectors and side cards */
 
 .wires {
+  pointer-events: none;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -293,6 +295,7 @@ h1 em {
 /* Orbiting scene */
 
 .scene {
+  pointer-events: none;
   left: calc(270 * var(--u));
   top: calc(420 * var(--u));
   width: calc(900 * var(--u));
