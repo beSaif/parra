@@ -2,6 +2,13 @@
 
 const canvas = document.querySelector("#terrain");
 const ctx = canvas.getContext("2d");
+const WIDTH = 640;
+const HEIGHT = 286;
+const CYCLE = 8_000;
+const TRAVEL = 6_400;
+const steps = [...document.querySelectorAll(".steps li")];
+let visible = true;
+let lastProgress = -1;
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const marks = {};
 for (const [name, source] of Object.entries({ parra: "parra.png", claude: "claude.svg", codex: "codex.svg" })) {
@@ -104,8 +111,9 @@ const terrain = [
 ].flatMap(([first, last], y) => Array.from({ length: last - first + 1 }, (_, i) => [first + i, y]));
 terrain.sort(([x1, y1], [x2, y2]) => x1 + y1 - x2 - y2);
 
-function draw(progress = -1) {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
+function draw(progress = lastProgress) {
+  lastProgress = progress;
+  ctx.clearRect(0, 0, WIDTH, HEIGHT);
   ctx.save();
   ctx.translate(8, -25);
   for (const [x, y] of terrain) {
@@ -152,22 +160,51 @@ function draw(progress = -1) {
   ctx.restore();
 }
 
+function showStep(progress) {
+  const live = progress >= 0;
+  const position = progress * steps.length;
+  steps[0]?.parentElement.classList.toggle("live", live);
+  steps.forEach((step, index) => {
+    const fill = live ? Math.max(0, Math.min(1, position - index)) : 1;
+    step.style.setProperty("--fill", fill.toFixed(3));
+    step.classList.toggle("on", live && fill > 0);
+  });
+}
+
+function fitCanvas() {
+  const scale = Math.max(1, Math.round(canvas.clientWidth * devicePixelRatio / WIDTH));
+  if (canvas.width !== WIDTH * scale) {
+    canvas.width = WIDTH * scale;
+    canvas.height = HEIGHT * scale;
+  }
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  draw();
+}
+
 function syncAnimation() {
   cancelAnimationFrame(animation);
-  if (motion.matches || document.hidden) {
-    draw();
+  if (motion.matches || document.hidden || !visible) {
+    if (motion.matches) {
+      draw(-1);
+      showStep(-1);
+    }
     return;
   }
   const start = performance.now();
   function frame(now) {
-    const elapsed = (now - start) % 4_800;
-    draw(Math.min(1, elapsed / 3_500));
+    const progress = Math.min(1, ((now - start) % CYCLE) / TRAVEL);
+    draw(progress);
+    showStep(progress);
     animation = requestAnimationFrame(frame);
   }
   animation = requestAnimationFrame(frame);
 }
 
+new IntersectionObserver(([entry]) => {
+  visible = entry.isIntersecting;
+  syncAnimation();
+}).observe(canvas);
+new ResizeObserver(fitCanvas).observe(canvas);
 motion.addEventListener("change", syncAnimation);
 document.addEventListener("visibilitychange", syncAnimation);
-draw();
-syncAnimation();
+fitCanvas();

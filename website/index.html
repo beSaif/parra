@@ -3,51 +3,232 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Parra is tiny macOS dictation powered by your Claude Code or Codex login.">
-  <title>Parra — Hold to talk. Release to type.</title>
+  <meta name="description" content="Claude Code and Codex already include speech-to-text. Parra is a tiny Mac menu bar app that brings it to every app, with no extra dictation subscription or local model.">
+  <title>Parra — You already have a dictation app</title>
   <link rel="icon" href="parra.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
   <link rel="stylesheet" href="style.css">
   <script src="scene.js" defer></script>
 </head>
 <body>
-  <header class="bar">
-    <a class="brand" href="./" aria-label="Parra home"><img src="parra.png" alt="" width="44" height="44">Parra</a>
-    <a class="button github" href="https://github.com/rabeeh-ta/parra">GitHub</a>
-  </header>
-
-  <main>
-    <section class="intro" aria-labelledby="title">
-      <p class="kicker">A tiny macOS dictation app</p>
-      <h1 id="title">Hold to talk.<br>Release to type.</h1>
-      <p class="pitch">Speak into Parra. Claude Code or Codex turns your voice into text, then Parra pastes it into the active text field.</p>
-      <a class="button download" href="Parra.dmg" download>Download for Mac</a>
-      <p class="compatibility">macOS 11+ · Apple silicon &amp; Intel · Compatible CLI required</p>
-    </section>
-
-    <figure class="demo">
-      <header class="demo-bar">
-        <h2>Follow the audio</h2>
+  <div class="hero">
+    <div class="canvas">
+      <header class="bar">
+        <a class="brand" href="./" aria-label="Parra home"><img src="logo.png" alt="" width="64" height="64">Parra</a>
       </header>
-      <div class="scene">
-        <canvas id="terrain" width="640" height="370" aria-hidden="true"></canvas>
-      </div>
-      <figcaption>
-        <div class="steps" aria-label="Dictation flow">
-          <div><span class="dot mic-dot"></span><span>Mic</span></div>
-          <div><span class="dot parra-dot"></span><span>Parra</span></div>
-          <div><span class="dot provider-dot"></span><span>Claude Code or Codex</span></div>
-          <div><span class="dot text-dot"></span><span>Text field</span></div>
-        </div>
-        <p class="demo-caption">Parra sends the recording to one harness. The transcript appears in the text field you’re using.</p>
-      </figcaption>
-    </figure>
-  </main>
 
-  <footer>
-    <div class="footprint">
-      <strong class="size-chip"><span>~1.7 MB</span><small>installed</small></strong>
-      <p>Built in Swift with native macOS frameworks. Your harness does the speech-to-text. Zero models shipped.</p>
+      <section class="intro" aria-labelledby="title">
+        <h1 id="title">You already have<em>a dictation app.</em></h1>
+        <p class="sub">Claude Code and Codex come with <span class="nowrap">speech-to-text</span> built in. Parra puts it behind one shortcut, in every app on your Mac.</p>
+        <div class="actions">
+          <a class="button dark" href="https://github.com/rabeeh-ta/parra/releases/latest/download/Parra.dmg">
+            Download for Mac
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 8h11M9 3.5 13.5 8 9 12.5"/></svg>
+          </a>
+          <a class="button light github" href="https://github.com/rabeeh-ta/parra" aria-label="Star Parra on GitHub">
+            <span class="disc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></span>
+            Star on GitHub
+            <span class="count" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .9l2.2 4.5 4.9.7-3.6 3.5.9 4.9L8 12.2l-4.4 2.3.9-4.9L.9 6.1l4.9-.7z"/></svg><span></span></span>
+          </a>
+        </div>
+      </section>
+
+      <div class="seal" aria-hidden="true">
+        <svg class="seal-text" viewBox="0 0 100 100">
+          <defs><path id="seal-path" d="M50 50m-39 0a39 39 0 1 1 78 0a39 39 0 1 1-78 0"/></defs>
+          <text><textPath href="#seal-path" textLength="243" lengthAdjust="spacing">For macOS 11+ · Apple silicon &amp; Intel ·</textPath></text>
+        </svg>
+        <img class="mark" src="mic-mark.png" alt="" width="32" height="66">
+      </div>
+
+      <svg class="wires" viewBox="0 0 1440 900" aria-hidden="true">
+        <path d="M222 447C222 556 300 628 452 652"/>
+        <path d="M1225 542C1225 632 1150 668 990 680"/>
+      </svg>
+
+      <article class="float left">
+        <span class="wave" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M2 9v2M5.5 7v6M9 3.5v13M12.5 6v8M16 8.5v3"/></svg></span>
+        <h2>Talk into any app.</h2>
+        <p>Hold, speak, let go. It types at your cursor.</p>
+      </article>
+
+      <article class="float right">
+        <span class="logos" aria-hidden="true">
+          <span><img src="claude.svg" alt=""></span>
+          <span><img src="codex.svg" alt=""></span>
+        </span>
+        <h2>No extra subscription.</h2>
+        <p>Runs on the Claude or ChatGPT plan you already pay for.</p>
+      </article>
+
+      <figure class="scene" aria-labelledby="flow">
+        <figcaption id="flow" class="visually-hidden">Hold the shortcut and speak. The speech-to-text built into Claude Code or Codex transcribes it, and Parra pastes the text into the active field.</figcaption>
+        <div class="orbit" aria-hidden="true">
+          <img class="mic" src="mic.png" alt="" width="306" height="644">
+          <div class="ring">
+            <div class="tile blank" style="--face: 0deg; --a: 150deg; --y: -70; --w: 92; --h: 118"></div>
+            <div class="tile blank" style="--face: 0deg; --a: 186deg; --y: -40; --w: 118; --h: 92"></div>
+            <div class="tile blank" style="--face: 0deg; --a: 222deg; --y: -78; --w: 84; --h: 120"></div>
+            <div class="tile blank" style="--a: -70deg; --y: -96; --w: 72; --h: 92"></div>
+            <div class="tile blank" style="--a: 84deg; --y: 18; --w: 74; --h: 190"></div>
+            <div class="tile brand claude" style="--a: -63deg; --face: 38deg; --y: 92; --w: 156; --h: 166">
+              <span class="app"><img src="claude.svg" alt=""></span>
+              <strong>Claude Code</strong>
+              <small><i></i>Signed in</small>
+            </div>
+            <div class="tile brand codex" style="--a: 61deg; --face: -40deg; --y: 124; --w: 156; --h: 166">
+              <span class="app"><img src="codex.svg" alt=""></span>
+              <strong>Codex</strong>
+              <small><i></i>Signed in</small>
+            </div>
+            <div class="tile card" style="--a: -30deg; --y: -58; --w: 206; --h: 92">
+              <span class="glyph lime"><svg viewBox="0 0 16 16"><rect x="5.5" y="1.5" width="5" height="8" rx="2.5"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2"/></svg></span>
+              <strong>Hold</strong>
+              <small>Speak while you hold.</small>
+            </div>
+            <div class="tile card" style="--a: -2deg; --y: 82; --w: 268; --h: 92">
+              <span class="glyph violet"><svg viewBox="0 0 16 16"><path d="M8 1.5c.4 3.6 2.4 5.6 6 6-3.6.4-5.6 2.4-6 6-.4-3.6-2.4-5.6-6-6 3.6-.4 5.6-2.4 6-6z"/></svg></span>
+              <strong>Transcribe</strong>
+              <small>Built into Claude Code or Codex.</small>
+            </div>
+            <div class="tile card" style="--a: 48deg; --y: -6; --w: 200; --h: 92">
+              <span class="glyph peach"><svg viewBox="0 0 16 16"><path d="M5.5 2.5h1.5a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5.5M10.5 2.5H9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h1.5"/></svg></span>
+              <strong>Paste</strong>
+              <small>Into the active field.</small>
+            </div>
+          </div>
+        </div>
+      </figure>
+
+      <div class="note keys">
+        <span class="rule" aria-hidden="true"></span>
+        <p>Hold ⌃⌥Space or tap Caps Lock.<br>Or record your own shortcut.</p>
+        <span class="caps" aria-hidden="true">
+          <span>⌃</span><span>⌥</span><span>⇪</span><span class="plus">+</span>
+        </span>
+      </div>
+
+      <div class="note size">
+        <svg class="drive" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="12.5" width="19" height="8" rx="2"/><path d="M4.5 12.5 7 5.3A2 2 0 0 1 8.9 4h6.2a2 2 0 0 1 1.9 1.3l2.5 7.2M6.5 16.5h.01M9.5 16.5h.01"/></svg>
+        <div>
+          <span class="rule" aria-hidden="true"></span>
+          <p>~1.7 MB installed.<br>No model to download.</p>
+        </div>
+      </div>
     </div>
-  </footer>
+  </div>
+
+  <section class="how" id="how" aria-labelledby="how-title">
+    <div class="how-inner">
+      <h2 id="how-title">It runs on<em>your own login.</em></h2>
+      <p class="how-sub">Parra has no account, model or server of its own. It uses the Claude Code or Codex that’s already installed and signed in on your Mac.</p>
+
+      <div class="visual">
+        <figure class="stage">
+          <canvas id="terrain" width="640" height="286" aria-hidden="true"></canvas>
+          <figcaption class="visually-hidden">An animated path runs from your microphone, through Parra, to your own Claude Code or Codex, and ends at your cursor.</figcaption>
+        </figure>
+        <aside class="install" aria-labelledby="install-title">
+          <h3 id="install-title" class="visually-hidden">Install Parra and allow its permissions</h3>
+          <div class="win finder">
+            <div class="titlebar" aria-hidden="true"><i></i><i></i><i></i><span>Parra.dmg</span></div>
+            <div class="drag">
+              <figure><img src="logo.png" alt=""><figcaption>Parra</figcaption></figure>
+              <svg class="arrow" viewBox="0 0 56 12" aria-hidden="true"><path d="M2 6h46" stroke-dasharray="3 4"/><path d="M47 1.5 52 6l-5 4.5"/></svg>
+              <figure>
+                <svg class="folder" viewBox="0 0 64 52" aria-hidden="true"><path d="M4 8a4 4 0 0 1 4-4h15l6 6h27a4 4 0 0 1 4 4v30a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#4aa6ee"/><path d="M4 17a3 3 0 0 1 3-3h50a3 3 0 0 1 3 3v27a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#86cbff"/><path d="M25.5 41 32 25l6.5 16M28 35.5h8" fill="none" stroke="#3a8fd8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                <figcaption>Applications</figcaption>
+              </figure>
+              <img class="ghost" src="logo.png" alt="">
+            </div>
+          </div>
+          <div class="win settings">
+            <div class="titlebar"><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i><span>Settings <b>›</b> Privacy &amp; Security</span></div>
+            <ul>
+              <li style="--d: 0s">
+                <span class="ico shield" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M8 1.8 3.2 3.6v3.8c0 2.9 2 5.4 4.8 6.4 2.8-1 4.8-3.5 4.8-6.4V3.6z"/></svg></span>
+                <span class="path">“Parra” was blocked</span>
+                <span class="btn">Open Anyway</span>
+              </li>
+              <li style="--d: .25s">
+                <span class="ico voice" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="5.8" y="1.8" width="4.4" height="7.4" rx="2.2"/><path d="M3.4 7.6a4.6 4.6 0 0 0 9.2 0M8 12.2v2"/></svg></span>
+                <span class="path">Microphone <b>›</b> Parra</span>
+                <span class="switch" role="img" aria-label="On"></span>
+              </li>
+              <li style="--d: .7s">
+                <span class="ico access" aria-hidden="true"><svg viewBox="0 0 16 16"><circle cx="8" cy="3.4" r="1.3"/><path d="M3.2 6.2 8 7.3l4.8-1.1M8 7.3v2.9l-2.1 3.6M8 10.2l2.1 3.6"/></svg></span>
+                <span class="path">Accessibility <b>›</b> Parra</span>
+                <span class="switch" role="img" aria-label="On"></span>
+              </li>
+              <li style="--d: 1.15s">
+                <span class="ico keys" aria-hidden="true"><svg viewBox="0 0 16 16"><rect x="1.8" y="4" width="12.4" height="8" rx="1.6"/><path d="M4.4 6.8h.01M6.8 6.8h.01M9.2 6.8h.01M11.6 6.8h.01M5.4 9.4h5.2"/></svg></span>
+                <span class="path">Input Monitoring <b>›</b> Parra <em>Caps Lock</em></span>
+                <span class="switch" role="img" aria-label="On"></span>
+              </li>
+            </ul>
+          </div>
+        </aside>
+        <p class="fine">Parra has <strong>no servers</strong> and <strong>saves no audio</strong>. Your voice goes straight to Claude or OpenAI on <strong>your own login</strong>. It’s just a shortcut for /voice in Claude Code and Codex.</p>
+      </div>
+
+      <ol class="steps">
+        <li>
+          <span class="track" aria-hidden="true"><span></span></span>
+          <span class="num">01</span>
+          <h3>Hold and speak</h3>
+          <p>Hold ⌃⌥Space, or tap Caps Lock. Audio stays in memory on your Mac.</p>
+        </li>
+        <li>
+          <span class="track" aria-hidden="true"><span></span></span>
+          <span class="num">02</span>
+          <h3>Sent with your login</h3>
+          <p>On release, Parra sends the clip using your Claude Code or Codex sign-in.</p>
+        </li>
+        <li>
+          <span class="track" aria-hidden="true"><span></span></span>
+          <span class="num">03</span>
+          <h3>Your plan transcribes</h3>
+          <p>The speech-to-text built into Claude Code or Codex sends back the words. No extra subscription.</p>
+        </li>
+        <li>
+          <span class="track" aria-hidden="true"><span></span></span>
+          <span class="num">04</span>
+          <h3>Text at your cursor</h3>
+          <p>Parra pastes into the active field, then puts your clipboard back.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+  <script>
+    const install = document.querySelector(".install");
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      install.classList.add("armed");
+      new IntersectionObserver(([entry], observer) => {
+        if (!entry.isIntersecting) return;
+        install.classList.add("seen");
+        observer.disconnect();
+      }, { threshold: .6 }).observe(install);
+    }
+
+    (async () => {
+      const link = document.querySelector(".github");
+      const count = link.querySelector(".count");
+      try {
+        const repo = new URL(link.href).pathname.replace(/\/$/, "");
+        let stars = Number(sessionStorage.getItem("parra-stars"));
+        if (!sessionStorage.getItem("parra-stars")) {
+          const response = await fetch(`https://api.github.com/repos${repo}`);
+          if (!response.ok) return;
+          stars = (await response.json()).stargazers_count;
+          sessionStorage.setItem("parra-stars", String(stars));
+        }
+        if (!Number.isFinite(stars)) return;
+        count.lastElementChild.textContent = new Intl.NumberFormat("en", { notation: "compact" }).format(stars);
+        count.hidden = false;
+      } catch {}
+    })();
+  </script>
 </body>
 </html>
