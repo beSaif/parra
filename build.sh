@@ -15,12 +15,12 @@ build_dir="$(mktemp -d)"
 trap 'rm -rf "$build_dir"' EXIT
 for arch in "${architectures[@]}"; do
     xcrun swiftc -module-cache-path "${TMPDIR:-/tmp}/parra-swift-modules" \
-        -target "$arch-apple-macosx13.0" -O Sources/*.swift -o "$build_dir/Parra-$arch"
+        -target "$arch-apple-macosx11.0" -O Sources/*.swift -o "$build_dir/Parra-$arch"
 done
 
 mkdir -p Parra.app/Contents/MacOS Parra.app/Contents/Resources
 cp Info.plist Parra.app/Contents/Info.plist
-cp Resources/Parra.icns Parra.app/Contents/Resources/Parra.icns
+cp Resources/Parra.icns Resources/MenuBarMic.png Parra.app/Contents/Resources/
 xcrun lipo -create "$build_dir"/Parra-* -output Parra.app/Contents/MacOS/Parra
 sign_args=(--force --sign "${PARRA_SIGN_IDENTITY:--}")
 if [[ -n "${PARRA_NOTARY_PROFILE:-}" ]]; then

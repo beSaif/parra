@@ -3,7 +3,7 @@ import Security
 import CryptoKit
 
 protocol TranscriptionHarness {
-    func transcribe(_ audio: Data) async throws -> String
+    func transcribe(_ audio: Data, completion: @escaping (Result<String, Error>) -> Void)
 }
 
 struct VoiceFailure: LocalizedError {
@@ -51,8 +51,10 @@ struct ClaudeVoice: TranscriptionHarness {
         return oauth.accessToken
     }
 
-    func transcribe(_ audio: Data) async throws -> String {
-        let token = try token()
+    func transcribe(_ audio: Data, completion: @escaping (Result<String, Error>) -> Void) {
+        let token: String
+        do { token = try self.token() }
+        catch { completion(.failure(error)); return }
         var url = URLComponents()
         url.scheme = "wss"
         url.host = "api.anthropic.com"
@@ -74,30 +76,12 @@ struct ClaudeVoice: TranscriptionHarness {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpShouldSetCookies = false
         let session = URLSession(configuration: configuration)
-        let socket = session.webSocketTask(with: request)
-        defer {
-            socket.cancel(with: .goingAway, reason: nil)
-            session.invalidateAndCancel()
-        }
-        socket.resume()
-        let state = VoiceStream(socket: socket)
-        return try await withThrowingTaskGroup(of: String.self) { group in
-            group.addTask {
-                try await state.send(audio)
-                try await Task.sleep(nanoseconds: 5_000_000_000)
-                return await state.transcript()
-            }
-            group.addTask { try await state.receive() }
-            defer {
-                socket.cancel(with: .goingAway, reason: nil)
-                group.cancelAll()
-            }
-            return try await group.next() ?? ""
-        }
+        let stream = VoiceStream(session: session, socket: session.webSocketTask(with: request), audio: audio, completion: completion)
+        stream.start()
     }
 }
 
-private actor VoiceStream {
+private final class VoiceStream {
     private struct Message: Decodable {
         let type: String
         let data: String?
@@ -110,54 +94,115 @@ private actor VoiceStream {
         }
     }
 
+    private let queue = DispatchQueue(label: "parra.claude-voice")
+    private let session: URLSession
     private let socket: URLSessionWebSocketTask
+    private let audio: Data
+    private var completion: ((Result<String, Error>) -> Void)?
+    private var timeout: DispatchWorkItem?
     private var finishing = false
     private var segments: [String] = []
     private var partial = ""
 
-    init(socket: URLSessionWebSocketTask) { self.socket = socket }
+    init(session: URLSession, socket: URLSessionWebSocketTask, audio: Data,
+         completion: @escaping (Result<String, Error>) -> Void) {
+        self.session = session
+        self.socket = socket
+        self.audio = audio
+        self.completion = completion
+    }
 
-    func send(_ audio: Data) async throws {
-        try await socket.send(.string("{\"type\":\"KeepAlive\"}"))
-        for offset in stride(from: 0, to: audio.count, by: 3_200) {
-            try Task.checkCancellation()
-            try await socket.send(.data(audio[offset..<min(offset + 3_200, audio.count)]))
+    func start() {
+        queue.async {
+            self.socket.resume()
+            self.receive()
+            let deadline = DispatchWorkItem { [weak self] in
+                self?.finish(.failure(VoiceFailure("Claude Voice timed out")))
+            }
+            self.timeout = deadline
+            self.queue.asyncAfter(deadline: .now() + 30, execute: deadline)
+            self.send(.string("{\"type\":\"KeepAlive\"}")) { self.sendAudio(from: 0) }
+        }
+    }
+
+    private func send(_ message: URLSessionWebSocketTask.Message, then: @escaping () -> Void) {
+        socket.send(message) { error in
+            self.queue.async {
+                guard self.completion != nil else { return }
+                if let error { self.finish(.failure(error)) }
+                else { then() }
+            }
+        }
+    }
+
+    private func sendAudio(from offset: Int) {
+        if offset < audio.count {
+            let end = min(offset + 3_200, audio.count)
+            send(.data(audio[offset..<end])) { self.sendAudio(from: end) }
+            return
         }
         finishing = true
-        try await socket.send(.string("{\"type\":\"CloseStream\"}"))
+        send(.string("{\"type\":\"CloseStream\"}")) {
+            self.timeout?.cancel()
+            let deadline = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.finish(.success(self.transcript()))
+            }
+            self.timeout = deadline
+            self.queue.asyncAfter(deadline: .now() + 5, execute: deadline)
+        }
     }
 
-    func receive() async throws -> String {
-        while true {
-            let frame: URLSessionWebSocketTask.Message
-            do {
-                frame = try await socket.receive()
-            } catch {
-                if finishing, socket.closeCode == .normalClosure { return transcript() }
-                throw error
-            }
-            let data: Data
-            switch frame {
-            case .data(let bytes): data = bytes
-            case .string(let text): data = Data(text.utf8)
-            @unknown default: continue
-            }
-            guard let message = try? JSONDecoder().decode(Message.self, from: data) else { continue }
-            switch message.type {
-            case "TranscriptText", "TranscriptInterim":
-                if let text = message.data, !text.isEmpty { partial = text }
-            case "TranscriptEndpoint":
-                if !partial.isEmpty { segments.append(partial) }
-                partial = ""
-                if finishing { return transcript() }
-            case "TranscriptError", "error":
-                throw VoiceFailure("Claude Voice rejected the recording")
-            default: break
+    private func receive() {
+        socket.receive { result in
+            self.queue.async {
+                guard self.completion != nil else { return }
+                switch result {
+                case .success(let frame):
+                    self.handle(frame)
+                    if self.completion != nil { self.receive() }
+                case .failure(let error):
+                    if self.finishing, self.socket.closeCode == .normalClosure {
+                        self.finish(.success(self.transcript()))
+                    } else {
+                        self.finish(.failure(error))
+                    }
+                }
             }
         }
     }
 
-    func transcript() -> String {
+    private func handle(_ frame: URLSessionWebSocketTask.Message) {
+        let data: Data
+        switch frame {
+        case .data(let bytes): data = bytes
+        case .string(let text): data = Data(text.utf8)
+        @unknown default: return
+        }
+        guard let message = try? JSONDecoder().decode(Message.self, from: data) else { return }
+        switch message.type {
+        case "TranscriptText", "TranscriptInterim":
+            if let text = message.data, !text.isEmpty { partial = text }
+        case "TranscriptEndpoint":
+            if !partial.isEmpty { segments.append(partial) }
+            partial = ""
+            if finishing { finish(.success(transcript())) }
+        case "TranscriptError", "error":
+            finish(.failure(VoiceFailure("Claude Voice rejected the recording")))
+        default: break
+        }
+    }
+
+    private func finish(_ result: Result<String, Error>) {
+        guard let completion else { return }
+        self.completion = nil
+        timeout?.cancel()
+        socket.cancel(with: .goingAway, reason: nil)
+        session.invalidateAndCancel()
+        completion(result)
+    }
+
+    private func transcript() -> String {
         (segments + [partial]).filter { !$0.isEmpty }.joined(separator: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }

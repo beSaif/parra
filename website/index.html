@@ -3,42 +3,51 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Parra is hold-to-talk dictation for your Mac, powered by your Claude Code or Codex login.">
-  <title>Parra — Hold to talk on Mac</title>
+  <meta name="description" content="Parra is tiny macOS dictation powered by your Claude Code or Codex login.">
+  <title>Parra — Hold to talk. Release to type.</title>
   <link rel="icon" href="parra.png">
   <link rel="stylesheet" href="style.css">
+  <script src="scene.js" defer></script>
 </head>
 <body>
-  <header class="nav">
-    <a class="wordmark" href="#"><img src="parra.png" alt="" width="40" height="40">Parra</a>
-    <a href="#setup">Setup</a>
+  <header class="bar">
+    <a class="brand" href="./" aria-label="Parra home"><img src="parra.png" alt="" width="44" height="44">Parra</a>
+    <a class="button github" href="https://github.com/rabeeh-ta/parra">GitHub</a>
   </header>
+
   <main>
-    <section class="hero">
-      <div class="copy">
-        <p class="eyebrow">Dictation for macOS</p>
-        <h1>Hold to talk.<br>Release to type.</h1>
-        <p class="intro">Parra lives in your menu bar. Dictate into the app you’re using with your Claude Code or Codex login.</p>
-        <a class="download" href="Parra.dmg">Download for Mac</a>
-        <p class="requirements">macOS 13 or later · Apple silicon and Intel</p>
+    <section class="intro" aria-labelledby="title">
+      <p class="kicker">A tiny macOS dictation app</p>
+      <h1 id="title">Hold to talk.<br>Release to type.</h1>
+      <p class="pitch">Speak into Parra. Claude Code or Codex turns your voice into text, then Parra pastes it into the active text field.</p>
+      <a class="button download" href="Parra.dmg" download>Download for Mac</a>
+      <p class="compatibility">macOS 11+ · Apple silicon &amp; Intel · Compatible CLI required</p>
+    </section>
+
+    <figure class="demo">
+      <header class="demo-bar">
+        <h2>Follow the audio</h2>
+      </header>
+      <div class="scene">
+        <canvas id="terrain" width="640" height="370" aria-hidden="true"></canvas>
       </div>
-      <div class="art">
-        <img src="parra.png" alt="A pixel-art microphone on a gold sunburst" width="640" height="640">
-        <div class="wave" aria-hidden="true">
-          <i style="--h:7"></i><i style="--h:18"></i><i style="--h:12"></i><i style="--h:24"></i><i style="--h:14"></i><i style="--h:7"></i><i style="--h:20"></i><i style="--h:12"></i><i style="--h:22"></i><i style="--h:8"></i><i style="--h:13"></i>
+      <figcaption>
+        <div class="steps" aria-label="Dictation flow">
+          <div><span class="dot mic-dot"></span><span>Mic</span></div>
+          <div><span class="dot parra-dot"></span><span>Parra</span></div>
+          <div><span class="dot provider-dot"></span><span>Claude Code or Codex</span></div>
+          <div><span class="dot text-dot"></span><span>Text field</span></div>
         </div>
-      </div>
-    </section>
-    <section class="setup" id="setup">
-      <h2>Get started</h2>
-      <ol>
-        <li><strong>Install Parra.</strong> Open the DMG, drag Parra into Applications, and launch it from Finder.</li>
-        <li><strong>Choose your harness.</strong> Install and sign in to Claude Code or the Codex CLI, then select it from Parra’s menu.</li>
-        <li><strong>Hold <kbd>⌃⌥ Space</kbd> and speak.</strong> Allow Microphone access for recording and Accessibility access for automatic paste. Release the shortcut when you’re done.</li>
-      </ol>
-      <p>Parra sends audio to the selected provider and keeps your last five transcripts on your Mac. Use History in the menu bar to copy a transcript again.</p>
-    </section>
+        <p class="demo-caption">Parra sends the recording to one harness. The transcript appears in the text field you’re using.</p>
+      </figcaption>
+    </figure>
   </main>
-  <footer><strong>Parra</strong><a href="Parra.dmg">Download DMG</a></footer>
+
+  <footer>
+    <div class="footprint">
+      <strong class="size-chip"><span>~1.7 MB</span><small>installed</small></strong>
+      <p>Built in Swift with native macOS frameworks. Your harness does the speech-to-text. Zero models shipped.</p>
+    </div>
+  </footer>
 </body>
 </html>

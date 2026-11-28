@@ -10,10 +10,40 @@ private struct Shortcut: Codable {
     static let initial = Shortcut(code: UInt32(kVK_Space), modifiers: UInt32(controlKey | optionKey), label: "⌃⌥Space")
     static let options = [
         initial,
-        Shortcut(code: UInt32(kVK_Space), modifiers: UInt32(controlKey | shiftKey), label: "⌃⇧Space"),
-        Shortcut(code: UInt32(kVK_ANSI_D), modifiers: UInt32(controlKey | optionKey), label: "⌃⌥D"),
         Shortcut(code: UInt32(kVK_F8), modifiers: 0, label: "F8")
     ]
+
+    static func captured(from event: NSEvent) -> Shortcut? {
+        let flags = event.modifierFlags
+        let bindings: [(NSEvent.ModifierFlags, Int, String)] = [
+            (.control, controlKey, "⌃"), (.option, optionKey, "⌥"),
+            (.shift, shiftKey, "⇧"), (.command, cmdKey, "⌘")
+        ]
+        var modifiers: UInt32 = 0
+        var prefix = ""
+        for (flag, mask, symbol) in bindings where flags.contains(flag) {
+            modifiers |= UInt32(mask)
+            prefix += symbol
+        }
+        let characters = event.charactersIgnoringModifiers ?? ""
+        let code = UInt32(event.keyCode)
+        if characters.unicodeScalars.count == 1, let key = characters.unicodeScalars.first,
+           (0xF704...0xF717).contains(key.value) {
+            return Shortcut(code: code, modifiers: modifiers, label: prefix + "F" + String(key.value - 0xF703))
+        }
+        guard modifiers & UInt32(controlKey | optionKey | cmdKey) != 0 else { return nil }
+        let labels: [UInt32: String] = [
+            UInt32(kVK_Space): "Space", UInt32(kVK_Return): "Return",
+            UInt32(kVK_Tab): "Tab", UInt32(kVK_Delete): "Delete",
+            UInt32(kVK_LeftArrow): "←", UInt32(kVK_RightArrow): "→",
+            UInt32(kVK_UpArrow): "↑", UInt32(kVK_DownArrow): "↓"
+        ]
+        let label = labels[code] ?? characters.uppercased()
+        guard !label.isEmpty, labels[code] != nil || label.unicodeScalars.allSatisfy({
+            !CharacterSet.controlCharacters.contains($0) && !(0xE000...0xF8FF).contains($0.value)
+        }) else { return nil }
+        return Shortcut(code: code, modifiers: modifiers, label: prefix + label)
+    }
 }
 
 private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
@@ -27,18 +57,28 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var eventHandler: EventHandlerRef?
     private var recording: UUID?
     private var busy = false
+    private var configuringShortcut = false
     private var audio = Data()
     private var peak: CGFloat = 0
     private var history: [String] = []
+    private let historyMenu = NSMenu()
+    private let emptyHistoryItem = NSMenuItem(title: "No transcripts yet", action: nil, keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        status.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Parra")
+        let mic = Bundle.main.url(forResource: "MenuBarMic", withExtension: "png")
+            .flatMap { NSImage(contentsOf: $0) }
+        mic?.size = NSSize(width: 18, height: 18)
+        mic?.isTemplate = true
+        mic?.accessibilityDescription = "Parra"
+        status.button?.image = mic ?? NSImage(systemSymbolName: "mic.fill", accessibilityDescription: "Parra")
         status.button?.toolTip = "Parra"
         let menu = NSMenu()
         menu.delegate = self
         status.menu = menu
         harness = defaults.string(forKey: "harness").flatMap(Harness.init(rawValue:)) ?? .claude
         history = Array((defaults.stringArray(forKey: "history") ?? []).prefix(5))
+        if history.isEmpty { historyMenu.addItem(emptyHistoryItem) }
+        for text in history { historyMenu.addItem(transcriptItem(text)) }
         let saved = defaults.data(forKey: "shortcut").flatMap { try? JSONDecoder().decode(Shortcut.self, from: $0) }
         var types = [
             EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
@@ -88,17 +128,7 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         addSection("Harness", submenu: harnessMenu, to: menu)
 
-        let recent = NSMenu()
-        if history.isEmpty { recent.addItem(withTitle: "No transcripts yet", action: nil, keyEquivalent: "") }
-        for text in history {
-            let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-            let item = NSMenuItem(title: String(line.prefix(56)) + (line.count > 56 ? "…" : ""), action: #selector(copyTranscript(_:)), keyEquivalent: "")
-            item.toolTip = "Copy transcript"
-            item.target = self
-            item.representedObject = text
-            recent.addItem(item)
-        }
-        addSection("History", submenu: recent, to: menu)
+        addSection("History", submenu: historyMenu, to: menu)
 
         let shortcuts = NSMenu()
         for (index, choice) in Shortcut.options.enumerated() {
@@ -108,6 +138,9 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.state = hotkey != nil && choice.label == shortcut.label ? .on : .off
             shortcuts.addItem(item)
         }
+        let custom = NSMenuItem(title: "Record Shortcut…", action: #selector(recordShortcut(_:)), keyEquivalent: "")
+        custom.target = self
+        shortcuts.addItem(custom)
         addSection(hotkey == nil ? "Shortcut" : "Shortcut · " + shortcut.label, submenu: shortcuts, to: menu)
         menu.addItem(.separator())
         if !canPaste {
@@ -130,8 +163,30 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openAccessibilitySettings(_ sender: NSMenuItem) {
-        let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
-        NSWorkspace.shared.open(url)
+        guard !canPaste else { return }
+        let alert = NSAlert()
+        alert.messageText = "Allow Parra to paste transcripts"
+        alert.informativeText = "macOS reports no paste access for this running copy:\n\n"
+            + Bundle.main.bundlePath
+            + "\n\nIf Parra is already enabled, remove that entry and add the app at this path. Then quit and reopen Parra."
+        alert.addButton(withTitle: "Open Settings")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        if !CGRequestPostEventAccess() {
+            let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    private func transcriptItem(_ text: String) -> NSMenuItem {
+        let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let title = String(line.prefix(56)) + (line.count > 56 ? "…" : "")
+        let item = NSMenuItem(title: title, action: #selector(copyTranscript(_:)), keyEquivalent: "")
+        item.toolTip = "Copy transcript"
+        item.target = self
+        item.representedObject = text
+        return item
     }
 
     @objc private func selectHarness(_ sender: NSMenuItem) {
@@ -148,7 +203,45 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func selectShortcut(_ sender: NSMenuItem) {
         guard !busy, recording == nil else { return }
-        guard register(Shortcut.options[sender.tag]) else {
+        saveShortcut(Shortcut.options[sender.tag])
+    }
+
+    @objc private func recordShortcut(_ sender: NSMenuItem) {
+        guard !busy, recording == nil, !configuringShortcut else { return }
+        configuringShortcut = true
+        defer { configuringShortcut = false }
+
+        let alert = NSAlert()
+        alert.messageText = "Record a dictation shortcut"
+        alert.informativeText = "Press a function key, or hold Control, Option, or Command and press another key."
+        alert.addButton(withTitle: "Cancel")
+        var pending: Shortcut?
+        var captured: Shortcut?
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { event in
+            if event.type == .keyDown {
+                if event.keyCode == UInt16(kVK_Escape) {
+                    NSApp.stopModal(withCode: .cancel)
+                } else if !event.isARepeat {
+                    pending = Shortcut.captured(from: event)
+                    if pending == nil { NSSound.beep() }
+                }
+                return nil
+            }
+            if let pending, pending.code == UInt32(event.keyCode) {
+                captured = pending
+                NSApp.stopModal(withCode: .OK)
+            }
+            return nil
+        }
+        guard let monitor else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        _ = alert.runModal()
+        NSEvent.removeMonitor(monitor)
+        if let captured { saveShortcut(captured) }
+    }
+
+    private func saveShortcut(_ choice: Shortcut) {
+        guard register(choice) else {
             indicator.show("That shortcut is already in use", dismissAfter: 3)
             return
         }
@@ -164,7 +257,7 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func press() {
-        guard !busy, recording == nil else { return }
+        guard !configuringShortcut, !busy, recording == nil else { return }
         guard harness.isInstalled else {
             indicator.show(harness.installMessage, dismissAfter: 5)
             return
@@ -218,29 +311,46 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let destination = PasteDestination()
         busy = true
         indicator.show("Transcribing…")
-        Task { @MainActor in
-            defer { busy = false }
-            do {
-                let text = try await harness.provider.transcribe(captured)
-                guard !text.isEmpty else {
-                    indicator.show("No speech detected", dismissAfter: 2)
-                    return
+        let selected = harness
+        DispatchQueue.global(qos: .userInitiated).async {
+            selected.provider.transcribe(captured) { result in
+                // AppKit tracks open menus in a nested run-loop mode.
+                CFRunLoopPerformBlock(CFRunLoopGetMain(), [RunLoop.Mode.common.rawValue, RunLoop.Mode.eventTracking.rawValue] as CFArray) {
+                    self.finishDictation(result, destination: destination)
                 }
-                history.insert(text, at: 0)
-                history = Array(history.prefix(5))
-                defaults.set(history, forKey: "history")
-                if !canPaste {
-                    indicator.show("Saved to History · Enable Accessibility in Parra", dismissAfter: 5)
-                } else if destination.paste(text) {
-                    indicator.hide()
-                } else {
-                    indicator.show("Focus changed · Transcript saved to History", dismissAfter: 4)
-                }
-            } catch let error as VoiceFailure {
-                indicator.show(error.message, dismissAfter: 5)
-            } catch {
-                indicator.show("Couldn’t reach " + harness.rawValue, dismissAfter: 4)
+                CFRunLoopWakeUp(CFRunLoopGetMain())
             }
+        }
+    }
+
+    private func finishDictation(_ result: Result<String, Error>, destination: PasteDestination) {
+        defer { busy = false }
+        do {
+            let text = try result.get()
+            guard !text.isEmpty else {
+                indicator.show("No speech detected", dismissAfter: 2)
+                return
+            }
+            if history.isEmpty { historyMenu.removeItem(emptyHistoryItem) }
+            history.insert(text, at: 0)
+            historyMenu.insertItem(transcriptItem(text), at: 0)
+            if history.count > 5 {
+                history.removeLast()
+                historyMenu.removeItem(at: historyMenu.numberOfItems - 1)
+            }
+            defaults.set(history, forKey: "history")
+            historyMenu.update()
+            if !canPaste {
+                indicator.show("Saved to History · Enable Accessibility in Parra", dismissAfter: 5)
+            } else if destination.paste(text) {
+                indicator.hide()
+            } else {
+                indicator.show("Focus changed · Transcript saved to History", dismissAfter: 4)
+            }
+        } catch let error as VoiceFailure {
+            indicator.show(error.message, dismissAfter: 5)
+        } catch {
+            indicator.show("Couldn’t reach " + harness.rawValue, dismissAfter: 4)
         }
     }
 }

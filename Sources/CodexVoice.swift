@@ -49,22 +49,31 @@ struct CodexVoice: TranscriptionHarness {
         return tokens
     }
 
-    func transcribe(_ audio: Data) async throws -> String {
-        let tokens = try credentials()
+    func transcribe(_ audio: Data, completion: @escaping (Result<String, Error>) -> Void) {
+        let tokens: Credentials.Tokens
+        do { tokens = try credentials() }
+        catch { completion(.failure(error)); return }
         let request = Self.request(audio: audio, token: tokens.access_token, accountID: tokens.account_id)
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpShouldSetCookies = false
         configuration.timeoutIntervalForResource = 60
         let session = URLSession(configuration: configuration, delegate: RejectRedirects(), delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
+        session.dataTask(with: request) { data, response, error in
+            defer { session.finishTasksAndInvalidate() }
+            completion(Result {
+                if let error { throw error }
+                return try Self.transcript(data: data, response: response)
+            })
+        }.resume()
+    }
 
-        let (data, response) = try await session.data(for: request)
+    private static func transcript(data: Data?, response: URLResponse?) throws -> String {
         guard let response = response as? HTTPURLResponse else {
             throw VoiceFailure("Unexpected response from Codex Voice")
         }
         switch response.statusCode {
         case 200..<300:
-            guard let result = try? JSONDecoder().decode(Transcript.self, from: data) else {
+            guard let data, let result = try? JSONDecoder().decode(Transcript.self, from: data) else {
                 throw VoiceFailure("Codex Voice returned an unreadable transcript")
             }
             return result.text.trimmingCharacters(in: .whitespacesAndNewlines)

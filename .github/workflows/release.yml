@@ -34,10 +34,16 @@ jobs:
           else
             gh release create "$tag" dist/Parra.dmg --target "$GITHUB_SHA" \
               --title "Parra ${GITHUB_SHA:0:8}" --latest \
-              --notes "Universal build for macOS 13+. This build is ad hoc signed and is not notarized."
+              --notes "Universal build for macOS 11+. Dictation requires a compatible Claude Code or Codex CLI and login. This build is ad hoc signed and is not notarized."
           fi
       - name: Prepare site with the verified DMG
-        run: cp dist/Parra.dmg website/Parra.dmg
+        run: |
+          cp dist/Parra.dmg website/Parra.dmg
+          app_size="$(du -sk Parra.app | awk '{printf "%.1f", $1 * 1024 / 1000000}')"
+          sed -i '' \
+            -e "s|https://github.com/rabeeh-ta/parra|$GITHUB_SERVER_URL/$GITHUB_REPOSITORY|" \
+            -e "s|~1[.]7 MB|~${app_size} MB|" \
+            website/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: website
