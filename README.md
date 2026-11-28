@@ -1,13 +1,24 @@
 # Parra
 
-Parra is a native macOS 11+ menu bar dictation app built with Swift, AppKit, and AVFoundation. It supports dictation through Claude Code or Codex using an existing account.
+Parra is a lightweight macOS menu bar app. Hold a shortcut to record, then release to send the audio to your selected harness. Parra pastes the returned transcript into the active text field. It stays small by using native Swift and macOS frameworks for recording and paste. Speech-to-text runs remotely, so the app ships without a model.
+
+## What you need
+
+- **One signed-in harness.** Use either Claude Code with a compatible Claude subscription or the Codex CLI signed in with ChatGPT.
+- **Internet and microphone access** for dictation, plus **Accessibility access** for automatic paste.
+
+## Set up
 
 1. Install the Claude Code CLI or Codex CLI, then sign in to Claude Code with `claude auth login` or to Codex with `codex login` using ChatGPT.
 2. Open `Parra.app`, choose the matching service under **Harness**, and place your cursor in a text field.
 3. Hold **⌃⌥Space** until the waveform appears, speak, and release. Allow microphone access the first time and hold the shortcut again.
-4. For automatic paste, choose **Enable Accessibility for Paste…** in Parra’s menu and add the current `Parra.app` under **System Settings → Privacy & Security → Accessibility**. If the first transcript was saved before you granted access, click it under **History** to copy it. The Harness menu shows which CLI to install when Parra cannot find it.
+4. For automatic paste, choose **Enable Accessibility for Paste…** in Parra’s menu and add the current `Parra.app` under **System Settings → Privacy & Security → Accessibility**. If the first transcript was saved before you granted access, click it under **History** to paste it. The Harness menu shows which CLI to install when Parra cannot find it.
 
-Click the waveform in the menu bar to choose ⌃⌥Space or F8, record a custom shortcut, copy any of the five most recent transcripts, switch the active harness, or quit. Parra restores the clipboard after pasting unless you copy something else in the meantime. If the target app or a detectable focused field changes during transcription, the result goes to History.
+Click the waveform in the menu bar to pick your shortcut, reuse any of the five most recent transcripts, switch the active harness, or quit. Clicking a transcript under **History** pastes it where your cursor was and leaves it on the clipboard. Without Accessibility access, it only copies. Parra restores the clipboard after pasting unless you copy something else in the meantime. If the target app or a detectable focused field changes during transcription, the result goes to History.
+
+The **Shortcut** menu lists every shortcut you can use and checks the active one. Under **Hold to Talk**, hold ⌃⌥Space, F8 or a shortcut you recorded while you speak, then let go to send. Choose **Caps Lock** to tap once to start and tap again to send. While Caps Lock is your shortcut, Parra switches the capitals lock back off after each tap, so the key no longer types capitals. If a very quick tap doesn't start or stop dictation, hold the key a moment longer. Caps Lock needs **Input Monitoring**: enable Parra under **System Settings → Privacy & Security → Input Monitoring**, reopen Parra if macOS asks, then choose Caps Lock again.
+
+To add a shortcut, choose **Shortcut → Record New Shortcut…** and press the keys. Use Control with a key, such as ⌃⌥D, or a function key. The recorder rejects keys that would type text and shortcuts that macOS or another app already uses. Press Return to save. Recorded shortcuts join the list, which holds up to five, and **Shortcut → Remove Shortcut** deletes them.
 
 Parra keeps audio in memory during recording and sends it to the selected service on release. It stores the five text transcripts locally. Both services use undocumented dictation endpoints that can change. Claude Code requests English. Codex lets the service detect the language and uses the CLI's ChatGPT login from its auth file or direct macOS Keychain store. If your sign-in expires, renew it with the matching CLI.
 
@@ -25,6 +36,8 @@ If Parra looks enabled but still reports missing Accessibility access after a re
 
 `./package-dmg.sh` builds a universal app and packages it as `dist/Parra.dmg`. The release targets macOS 11 or later on Apple silicon and Intel. To build the app without the installer, run `./build.sh --universal`.
 
-The workflow in `.github/workflows/release.yml` builds the DMG on pushes to `master`, publishes it to GitHub Releases under a commit-specific tag, then deploys the landing page and the same DMG to GitHub Pages. In the repository’s **Settings → Pages**, select **GitHub Actions** as the publishing source. If the first deployment ran before Pages was enabled, rerun it from the **Actions** tab.
+The workflow in `.github/workflows/release.yml` builds the DMG on pushes to `master`, publishes it to GitHub Releases under a numbered, commit-specific tag, then deploys the landing page from `website/` to GitHub Pages. The page’s download button always points to the DMG on the latest release. In the repository’s **Settings → Pages**, select **GitHub Actions** as the publishing source. If the first deployment ran before Pages was enabled, rerun it from the **Actions** tab.
 
 GitHub builds use ad hoc signing until a Developer ID signing identity and notarization credentials are configured. Public downloads may trigger Gatekeeper. For a notarized local build, set `PARRA_SIGN_IDENTITY` to your Developer ID Application identity and `PARRA_NOTARY_PROFILE` to an existing `notarytool` Keychain profile, then run the packaging script.
+
+GitHub release builds check for updates when Parra opens and every six hours while it runs. **Download Update…** appears in the menu when a newer release includes a DMG. Install by quitting Parra and replacing the app in the same location. Ad hoc updates can require a fresh Accessibility grant.

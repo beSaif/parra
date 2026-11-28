@@ -20,6 +20,12 @@ done
 
 mkdir -p Parra.app/Contents/MacOS Parra.app/Contents/Resources
 cp Info.plist Parra.app/Contents/Info.plist
+if [[ -n "${PARRA_RELEASE_BUILD:-}" ]]; then
+    plist=Parra.app/Contents/Info.plist
+    /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $PARRA_RELEASE_BUILD" "$plist"
+    /usr/libexec/PlistBuddy -c "Add :ParraReleaseBuild string $PARRA_RELEASE_BUILD" "$plist"
+    /usr/libexec/PlistBuddy -c "Add :ParraGitHubRepository string $PARRA_RELEASE_REPOSITORY" "$plist"
+fi
 cp Resources/Parra.icns Resources/MenuBarMic.png Parra.app/Contents/Resources/
 xcrun lipo -create "$build_dir"/Parra-* -output Parra.app/Contents/MacOS/Parra
 sign_args=(--force --sign "${PARRA_SIGN_IDENTITY:--}")
