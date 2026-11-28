@@ -1,0 +1,33 @@
+#!/bin/zsh
+set -eu
+cd "${0:A:h}"
+architectures=("$(uname -m)")
+run=false
+for arg in "$@"; do
+    case "$arg" in
+        --universal) architectures=(arm64 x86_64) ;;
+        --run) run=true ;;
+        *) print -u2 "Unknown option: $arg"; exit 2 ;;
+    esac
+done
+
+build_dir="$(mktemp -d)"
+trap 'rm -rf "$build_dir"' EXIT
+for arch in "${architectures[@]}"; do
+    xcrun swiftc -module-cache-path "${TMPDIR:-/tmp}/parra-swift-modules" \
+        -target "$arch-apple-macosx13.0" -O Sources/*.swift -o "$build_dir/Parra-$arch"
+done
+
+mkdir -p Parra.app/Contents/MacOS Parra.app/Contents/Resources
+cp Info.plist Parra.app/Contents/Info.plist
+cp Resources/Parra.icns Parra.app/Contents/Resources/Parra.icns
+xcrun lipo -create "$build_dir"/Parra-* -output Parra.app/Contents/MacOS/Parra
+sign_args=(--force --sign "${PARRA_SIGN_IDENTITY:--}")
+if [[ -n "${PARRA_NOTARY_PROFILE:-}" ]]; then
+    sign_args+=(--timestamp --options runtime)
+fi
+codesign "${sign_args[@]}" Parra.app
+codesign --verify --strict Parra.app
+if $run; then
+    open Parra.app
+fi
