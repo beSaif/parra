@@ -68,7 +68,7 @@ function drawMark(name, x, y, size) {
 function badge(x, y, type, active) {
   const colors = [
     ["#e2e7e3", "#b0bdb9", "#738683"],
-    ["#ffda62", "#d99a26", "#a68128"],
+    ["#d3d5d8", "#9fa2a7", "#6f7277"],
     ["#f1c4a0", "#cf8c69", "#a1513a"],
     ["#bed66b", "#89a444", "#5d7b36"]
   ];

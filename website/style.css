@@ -599,17 +599,19 @@ h1 em {
 .titlebar span { flex: 1; margin-right: 42px; text-align: center; white-space: nowrap; }
 .titlebar b { margin: 0 3px; color: #b3b3ae; font-weight: 400; }
 
-.drag {
-  position: relative;
+.dmg {
   flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 12px;
   min-height: 150px;
-  padding: 0 clamp(14px, 2vw, 26px);
 }
 
-.drag figure {
+.dmg p { margin: 0; color: #3b3b38; font-size: 13px; font-weight: 600; }
+
+.dmg figure {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: 6px;
@@ -618,29 +620,19 @@ h1 em {
   font-size: 12px;
 }
 
-.drag figure > :first-child { width: 56px; height: 56px; }
-.folder { height: auto !important; margin: 4px 0; }
+.dmg img { width: 56px; height: 56px; }
 
-.arrow {
-  flex: none;
-  width: 44px;
-  margin-bottom: 20px;
-  overflow: visible;
-  fill: none;
-  stroke: #b9b9b4;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.ghost {
+/* Two quick rings over the icon: a double-click. */
+.click {
   position: absolute;
-  top: calc(50% - 39px);
-  left: clamp(14px, 2vw, 26px);
-  width: 56px;
+  top: 20px;
+  left: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  border: 2px solid #3b82f6;
+  border-radius: 50%;
   opacity: 0;
-  filter: drop-shadow(0 8px 10px rgb(0 0 0 / .25));
-  animation: drag 3.2s ease-in-out infinite;
+  animation: double-click 2.6s ease-out infinite;
   pointer-events: none;
 }
 
@@ -823,11 +815,12 @@ h1 em {
 
 .steps.live li:not(.on) h3, .steps.live li:not(.on) p, .steps.live li:not(.on) .num { color: #b9b9b4; }
 
-@keyframes drag {
-  0%, 12% { left: clamp(14px, 2vw, 26px); opacity: 0; transform: scale(.92); }
-  22% { opacity: .95; transform: scale(1); }
-  68% { left: calc(100% - 56px - clamp(14px, 2vw, 26px) - 12px); opacity: .95; transform: scale(1); }
-  80%, 100% { left: calc(100% - 56px - clamp(14px, 2vw, 26px) - 12px); opacity: 0; transform: scale(.7); }
+@keyframes double-click {
+  0%, 40% { opacity: 0; transform: scale(.4); }
+  44% { opacity: .9; transform: scale(.7); }
+  54% { opacity: 0; transform: scale(1.8); }
+  58% { opacity: .9; transform: scale(.7); }
+  70%, 100% { opacity: 0; transform: scale(1.8); }
 }
 
 @keyframes spin { to { rotate: 360deg; } }
