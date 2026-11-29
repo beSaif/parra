@@ -11,6 +11,14 @@ Parra is a lightweight macOS menu bar app. Hold a shortcut to record, then relea
 
 Open `Parra.dmg` and double-click Parra. It copies itself into Applications, ejects the disk and opens from there.
 
+Parra isn't notarized yet, so macOS may say **Apple could not verify “Parra.app” is free of malware**. To open it anyway:
+
+1. Click **Done** on the alert.
+2. Open **System Settings → Privacy & Security** and scroll down to **Security**.
+3. Next to “Parra.app” was blocked, click **Open Anyway**, then confirm with your password.
+
+Parra then installs and opens. You only need to do this once. The **Open Anyway** button shows for about an hour after macOS blocks the app, so if it's missing, double-click Parra in the disk image again first. On macOS 11 and 12, the button is under **System Preferences → Security & Privacy → General**.
+
 The first time Parra opens, a setup guide walks you through microphone access, Accessibility for paste and your shortcut. It ends by checking that Claude Code or Codex is installed and signed in, and shows the command to run if neither is. Reopen it any time from **Set Up Parra…** in Parra's menu. The steps below are the same, done by hand.
 
 1. Install the Claude Code CLI or Codex CLI, then sign in to Claude Code with `claude auth login` or to Codex with `codex login` using ChatGPT.
@@ -42,6 +50,6 @@ If Parra looks enabled but still reports missing Accessibility access after a re
 
 The workflow in `.github/workflows/release.yml` builds the DMG on pushes to `master`, publishes it to GitHub Releases under a numbered, commit-specific tag, then deploys the landing page from `website/` to GitHub Pages. The page’s download button always points to the DMG on the latest release. In the repository’s **Settings → Pages**, select **GitHub Actions** as the publishing source. If the first deployment ran before Pages was enabled, rerun it from the **Actions** tab.
 
-GitHub builds use ad hoc signing until a Developer ID signing identity and notarization credentials are configured. Public downloads may trigger Gatekeeper. For a notarized local build, set `PARRA_SIGN_IDENTITY` to your Developer ID Application identity and `PARRA_NOTARY_PROFILE` to an existing `notarytool` Keychain profile, then run the packaging script.
+GitHub builds use ad hoc signing until a Developer ID signing identity and notarization credentials are configured. Public downloads may trigger Gatekeeper; [Set up](#set-up) explains how to open them anyway. For a notarized local build, set `PARRA_SIGN_IDENTITY` to your Developer ID Application identity and `PARRA_NOTARY_PROFILE` to an existing `notarytool` Keychain profile, then run the packaging script.
 
 GitHub release builds check for updates when Parra opens and every six hours while it runs. **Download Update…** appears in the menu when a newer release includes a DMG. Open the new DMG and double-click Parra. It quits the running copy, replaces it in Applications and reopens. Ad hoc updates can require a fresh Accessibility grant, so the setup guide reopens when Parra loses it.
