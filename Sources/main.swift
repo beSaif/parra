@@ -25,6 +25,7 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let releaseUpdates = ReleaseUpdates()
     private var updateTimer: Timer?
     private var availableUpdate: URL?
+    private var onboarding: Onboarding?
     private let emptyHistoryItem = NSMenuItem(title: "No transcripts yet", action: nil, keyEquivalent: "")
 
     private struct Dictation {
@@ -81,6 +82,27 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 indicator.show("Shortcut unavailable. Choose another in Parra.", dismissAfter: 4)
             }
         }
+        // Walk new people through setup; skip it for anyone already set up.
+        if !defaults.bool(forKey: "setupComplete") {
+            if SetupProbe().isComplete { defaults.set(true, forKey: "setupComplete") } else { showSetup() }
+        }
+    }
+
+    @objc private func showSetup() {
+        if onboarding == nil {
+            onboarding = Onboarding(hooks: Onboarding.Hooks(
+                shortcut: { [unowned self] in self.shortcut },
+                harness: { [unowned self] in self.harness },
+                chooseHarness: { [unowned self] in self.use($0) },
+                finish: { [unowned self] in
+                    self.defaults.set(true, forKey: "setupComplete")
+                    self.indicator.show(self.shortcut.readyHint, dismissAfter: 3)
+                },
+                // The window is still closing; release the guide afterwards.
+                close: { [weak self] in DispatchQueue.main.async { self?.onboarding = nil } }
+            ))
+        }
+        onboarding?.show()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -166,6 +188,9 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.representedObject = availableUpdate
             menu.addItem(item)
         }
+        let setup = NSMenuItem(title: "Set Up Parra…", action: #selector(showSetup), keyEquivalent: "")
+        setup.target = self
+        menu.addItem(setup)
         menu.addItem(withTitle: "Quit Parra", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
@@ -202,9 +227,7 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return item
     }
 
-    private var canPaste: Bool {
-        CGPreflightPostEventAccess() || AXIsProcessTrusted()
-    }
+    private var canPaste: Bool { PasteAccess.isGranted }
 
     @objc private func openAccessibilitySettings(_ sender: NSMenuItem) {
         guard !canPaste else { return }
@@ -220,10 +243,7 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.addButton(withTitle: "Cancel")
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        if !CGRequestPostEventAccess() {
-            let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
-            NSWorkspace.shared.open(url)
-        }
+        PasteAccess.request()
     }
 
     private func transcriptItem(_ text: String) -> NSMenuItem {
@@ -244,6 +264,10 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
             indicator.show(choice.installMessage, dismissAfter: 5)
             return
         }
+        use(choice)
+    }
+
+    private func use(_ choice: Harness) {
         harness = choice
         defaults.set(choice.rawValue, forKey: "harness")
     }

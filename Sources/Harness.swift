@@ -1,8 +1,11 @@
 import Foundation
+import Security
 
 enum Harness: String, CaseIterable {
     case claude = "Claude Code"
     case codex = "Codex"
+
+    enum Readiness { case notInstalled, signedOut, ready }
 
     private var executable: String {
         switch self {
@@ -12,6 +15,38 @@ enum Harness: String, CaseIterable {
     }
 
     var installMessage: String { "Install the " + rawValue + " CLI" }
+
+    /// The official installer, to paste into Terminal.
+    var installCommand: String {
+        switch self {
+        case .claude: return "curl -fsSL https://claude.ai/install.sh | bash"
+        case .codex: return "curl -fsSL https://chatgpt.com/codex/install.sh | sh"
+        }
+    }
+
+    var signInCommand: String {
+        switch self {
+        case .claude: return "claude auth login"
+        case .codex: return "codex login"
+        }
+    }
+
+    /// Which account the harness signs in with.
+    var account: String {
+        switch self {
+        case .claude: return "with your Claude subscription"
+        case .codex: return "with your ChatGPT account"
+        }
+    }
+
+    /// Checked without reading any credentials, so it's safe to poll.
+    var readiness: Readiness {
+        guard isInstalled else { return .notInstalled }
+        switch self {
+        case .claude: return ClaudeVoice.hasSignIn ? .ready : .signedOut
+        case .codex: return CodexVoice.hasSignIn ? .ready : .signedOut
+        }
+    }
 
     var isInstalled: Bool {
         let environment = ProcessInfo.processInfo.environment
@@ -45,4 +80,15 @@ enum Harness: String, CaseIterable {
         case .codex: return CodexVoice()
         }
     }
+}
+
+/// Whether a generic Keychain item exists. It asks for no data, so macOS shows no access prompt.
+func keychainItemExists(service: String, account: String) -> Bool {
+    let query: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: service,
+        kSecAttrAccount as String: account,
+        kSecMatchLimit as String: kSecMatchLimitOne
+    ]
+    return SecItemCopyMatching(query as CFDictionary, nil) == errSecSuccess
 }

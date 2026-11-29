@@ -9,6 +9,8 @@ Parra is a lightweight macOS menu bar app. Hold a shortcut to record, then relea
 
 ## Set up
 
+The first time Parra opens, a setup guide walks you through microphone access, Accessibility for paste and your shortcut. It ends by checking that Claude Code or Codex is installed and signed in, and shows the command to run if neither is. Reopen it any time from **Set Up Parra…** in Parra's menu. The steps below are the same, done by hand.
+
 1. Install the Claude Code CLI or Codex CLI, then sign in to Claude Code with `claude auth login` or to Codex with `codex login` using ChatGPT.
 2. Open `Parra.app`, choose the matching service under **Harness**, and place your cursor in a text field.
 3. Hold **⌃⌥Space** until the waveform appears, speak, and release. Allow microphone access the first time and hold the shortcut again.

@@ -21,26 +21,42 @@ struct ClaudeVoice: TranscriptionHarness {
         let claudeAiOauth: OAuth?
     }
 
-    private func token() throws -> String {
-        let env = ProcessInfo.processInfo.environment
-        if let token = env["CLAUDE_CODE_OAUTH_TOKEN"], !token.isEmpty { return token }
-        let customDirectory = env["CLAUDE_CONFIG_DIR"]
+    private static var environmentToken: String? {
+        ProcessInfo.processInfo.environment["CLAUDE_CODE_OAUTH_TOKEN"].flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    /// Where Claude Code keeps its sign-in: a Keychain item, or a file when the Keychain has none.
+    private static var store: (service: String, file: URL) {
+        let customDirectory = ProcessInfo.processInfo.environment["CLAUDE_CONFIG_DIR"]
         let directory = customDirectory ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude").path
         let suffix = customDirectory.map {
             "-" + SHA256.hash(data: Data($0.precomposedStringWithCanonicalMapping.utf8))
                 .prefix(4).map { String(format: "%02x", $0) }.joined()
         } ?? ""
+        return ("Claude Code-credentials" + suffix, URL(fileURLWithPath: directory).appendingPathComponent(".credentials.json"))
+    }
+
+    /// Whether Claude Code has a sign-in to use. Doesn't read it, so macOS asks for no Keychain access.
+    static var hasSignIn: Bool {
+        if environmentToken != nil { return true }
+        let store = self.store
+        return keychainItemExists(service: store.service, account: NSUserName())
+            || FileManager.default.fileExists(atPath: store.file.path)
+    }
+
+    private func token() throws -> String {
+        if let token = Self.environmentToken { return token }
+        let store = Self.store
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrAccount as String: NSUserName(),
-            kSecAttrService as String: "Claude Code-credentials" + suffix,
+            kSecAttrService as String: store.service,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
         var result: CFTypeRef?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        let file = URL(fileURLWithPath: directory).appendingPathComponent(".credentials.json")
-        let data = status == errSecSuccess ? result as? Data : try? Data(contentsOf: file)
+        let data = status == errSecSuccess ? result as? Data : try? Data(contentsOf: store.file)
         guard let data, let credentials = try? JSONDecoder().decode(Credentials.self, from: data),
               let oauth = credentials.claudeAiOauth, !oauth.accessToken.isEmpty else {
             throw VoiceFailure("Sign in with claude auth login")

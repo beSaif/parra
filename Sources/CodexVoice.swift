@@ -16,21 +16,45 @@ struct CodexVoice: TranscriptionHarness {
         let text: String
     }
 
-    private func credentials() throws -> Credentials.Tokens {
-        let home = ProcessInfo.processInfo.environment["CODEX_HOME"].flatMap {
+    private static var home: URL {
+        ProcessInfo.processInfo.environment["CODEX_HOME"].flatMap {
             $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true)
         } ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex", isDirectory: true)
+    }
+
+    private static func keychainAccount(for home: URL) -> String {
+        let hash = SHA256.hash(data: Data(home.resolvingSymlinksInPath().path.utf8))
+        return "cli|" + hash.prefix(8).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// The ChatGPT tokens in a Codex auth record, or nil for an API-key login.
+    private static func chatGPTTokens(in data: Data) -> Credentials.Tokens? {
+        guard let auth = try? JSONDecoder().decode(Credentials.self, from: data),
+              auth.auth_mode == nil || auth.auth_mode == "chatgpt" || auth.auth_mode == "chatgptAuthTokens",
+              let tokens = auth.tokens, !tokens.access_token.isEmpty else { return nil }
+        return tokens
+    }
+
+    /// Whether Codex has a ChatGPT sign-in. Reads the auth file but never the Keychain item, so macOS asks for no access.
+    static var hasSignIn: Bool {
+        let home = self.home
+        if let data = try? Data(contentsOf: home.appendingPathComponent("auth.json")) {
+            return chatGPTTokens(in: data) != nil
+        }
+        return keychainItemExists(service: "Codex Auth", account: keychainAccount(for: home))
+    }
+
+    private func credentials() throws -> Credentials.Tokens {
+        let home = Self.home
         let file = home.appendingPathComponent("auth.json")
         let data: Data
         if let fileData = try? Data(contentsOf: file) {
             data = fileData
         } else {
-            let hash = SHA256.hash(data: Data(home.resolvingSymlinksInPath().path.utf8))
-            let account = "cli|" + hash.prefix(8).map { String(format: "%02x", $0) }.joined()
             let query: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
                 kSecAttrService as String: "Codex Auth",
-                kSecAttrAccount as String: account,
+                kSecAttrAccount as String: Self.keychainAccount(for: home),
                 kSecReturnData as String: true,
                 kSecMatchLimit as String: kSecMatchLimitOne
             ]
@@ -41,9 +65,7 @@ struct CodexVoice: TranscriptionHarness {
             }
             data = keychainData
         }
-        guard let auth = try? JSONDecoder().decode(Credentials.self, from: data),
-              auth.auth_mode == nil || auth.auth_mode == "chatgpt" || auth.auth_mode == "chatgptAuthTokens",
-              let tokens = auth.tokens, !tokens.access_token.isEmpty else {
+        guard let tokens = Self.chatGPTTokens(in: data) else {
             throw VoiceFailure("Sign in with ChatGPT using codex login")
         }
         return tokens
