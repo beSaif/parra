@@ -1,10 +1,14 @@
 import AVFoundation
 
 final class Microphone {
-    private let engine = AVAudioEngine()
-    private var installed = false
+    // Each recording gets its own engine, released on stop. A long-lived engine
+    // keeps its input unit alive after stopping, which holds Bluetooth headsets in
+    // low-quality call mode, muffling all other audio until Parra quits.
+    private var engine: AVAudioEngine?
 
     func start(onChunk: @escaping (Data, CGFloat) -> Void) throws {
+        stop()
+        let engine = AVAudioEngine()
         let input = engine.inputNode
         let source = input.outputFormat(forBus: 0)
         guard source.channelCount > 0, source.sampleRate > 0,
@@ -32,19 +36,19 @@ final class Microphone {
             let data = Data(bytes: samples, count: count * MemoryLayout<Int16>.size)
             DispatchQueue.main.async { onChunk(data, level) }
         }
-        installed = true
         do {
             try engine.start()
         } catch {
-            stop()
+            input.removeTap(onBus: 0)
             throw error
         }
+        self.engine = engine
     }
 
     func stop() {
-        guard installed else { return }
+        guard let engine else { return }
         engine.stop()
         engine.inputNode.removeTap(onBus: 0)
-        installed = false
+        self.engine = nil
     }
 }
