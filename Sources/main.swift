@@ -7,7 +7,8 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let microphone = Microphone()
     private let indicator = Indicator()
     private var harness = Harness.claude
-    private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+    // Created in start(), so the copy that only installs from the disk image never shows one.
+    private lazy var status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private var shortcut = Shortcut.initial
     private var customShortcuts: [Shortcut] = []
     private var hotkey: EventHotKeyRef?
@@ -38,12 +39,10 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard SelfInstall.isRunningFromDiskImage else { return start() }
         // Opened from the disk image: install into Applications and hand over to that copy before
         // taking the shortcut, so the two never compete for it.
-        status.isVisible = false
         indicator.show("Installing Parra…")
         SelfInstall.install { installed in
             if installed { return NSApp.terminate(nil) }
             self.indicator.hide()
-            self.status.isVisible = true
             self.start()
             let alert = NSAlert()
             alert.messageText = "Couldn’t install Parra"
@@ -54,6 +53,9 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func start() {
+        // macOS remembers a hidden status item per bundle ID. Earlier builds hid it while installing
+        // from the disk image, which left the installed copy without an icon, so turn it back on.
+        status.isVisible = true
         let mic = Bundle.main.url(forResource: "MenuBarMic", withExtension: "png")
             .flatMap { NSImage(contentsOf: $0) }
         mic?.size = NSSize(width: 18, height: 18)
