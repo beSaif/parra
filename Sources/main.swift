@@ -217,9 +217,12 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.representedObject = availableUpdate
             menu.addItem(item)
         }
-        let setup = NSMenuItem(title: "Set Up Parra…", action: #selector(showSetup), keyEquivalent: "")
-        setup.target = self
-        menu.addItem(setup)
+        // Offer the guide only while something is missing; it comes back if access or sign-in is lost.
+        if !SetupProbe().isComplete {
+            let setup = NSMenuItem(title: "Set Up Parra…", action: #selector(showSetup), keyEquivalent: "")
+            setup.target = self
+            menu.addItem(setup)
+        }
         menu.addItem(withTitle: "Quit Parra", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
