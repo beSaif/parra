@@ -35,6 +35,25 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard SelfInstall.isRunningFromDiskImage else { return start() }
+        // Opened from the disk image: install into Applications and hand over to that copy before
+        // taking the shortcut, so the two never compete for it.
+        status.isVisible = false
+        indicator.show("Installing Parra…")
+        SelfInstall.install { installed in
+            if installed { return NSApp.terminate(nil) }
+            self.indicator.hide()
+            self.status.isVisible = true
+            self.start()
+            let alert = NSAlert()
+            alert.messageText = "Couldn’t install Parra"
+            alert.informativeText = "Drag Parra into your Applications folder, then open it from there."
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+        }
+    }
+
+    private func start() {
         let mic = Bundle.main.url(forResource: "MenuBarMic", withExtension: "png")
             .flatMap { NSImage(contentsOf: $0) }
         mic?.size = NSSize(width: 18, height: 18)
@@ -82,9 +101,17 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 indicator.show("Shortcut unavailable. Choose another in Parra.", dismissAfter: 4)
             }
         }
-        // Walk new people through setup; skip it for anyone already set up.
-        if !defaults.bool(forKey: "setupComplete") {
-            if SetupProbe().isComplete { defaults.set(true, forKey: "setupComplete") } else { showSetup() }
+        let volume = SelfInstall.volumeToEject
+        if let volume { SelfInstall.eject(volume) }
+        // Walk new people through setup; skip it for anyone already set up. A fresh install checks
+        // again, since replacing the app can cost it Accessibility access.
+        if volume != nil || !defaults.bool(forKey: "setupComplete") {
+            if SetupProbe().isComplete {
+                defaults.set(true, forKey: "setupComplete")
+                if volume != nil { indicator.show("Parra is installed", dismissAfter: 3) }
+            } else {
+                showSetup()
+            }
         }
     }
 

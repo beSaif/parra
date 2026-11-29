@@ -9,6 +9,8 @@ Parra is a lightweight macOS menu bar app. Hold a shortcut to record, then relea
 
 ## Set up
 
+Open `Parra.dmg` and double-click Parra. It copies itself into Applications, ejects the disk and opens from there.
+
 The first time Parra opens, a setup guide walks you through microphone access, Accessibility for paste and your shortcut. It ends by checking that Claude Code or Codex is installed and signed in, and shows the command to run if neither is. Reopen it any time from **Set Up Parra…** in Parra's menu. The steps below are the same, done by hand.
 
 1. Install the Claude Code CLI or Codex CLI, then sign in to Claude Code with `claude auth login` or to Codex with `codex login` using ChatGPT.
@@ -36,10 +38,10 @@ If Parra looks enabled but still reports missing Accessibility access after a re
 
 ## Downloads and releases
 
-`./package-dmg.sh` builds a universal app and packages it as `dist/Parra.dmg`. The release targets macOS 11 or later on Apple silicon and Intel. To build the app without the installer, run `./build.sh --universal`.
+`./package-dmg.sh` builds a universal app and packages it as `dist/Parra.dmg`. It needs Python 3.10 or later and installs the pinned `dmgbuild` it uses to lay out the installer window into a temporary folder. Opening Parra from any read-only disk image installs it into `/Applications`; builds run from anywhere else start normally. The release targets macOS 11 or later on Apple silicon and Intel. To build the app without the installer, run `./build.sh --universal`.
 
 The workflow in `.github/workflows/release.yml` builds the DMG on pushes to `master`, publishes it to GitHub Releases under a numbered, commit-specific tag, then deploys the landing page from `website/` to GitHub Pages. The page’s download button always points to the DMG on the latest release. In the repository’s **Settings → Pages**, select **GitHub Actions** as the publishing source. If the first deployment ran before Pages was enabled, rerun it from the **Actions** tab.
 
 GitHub builds use ad hoc signing until a Developer ID signing identity and notarization credentials are configured. Public downloads may trigger Gatekeeper. For a notarized local build, set `PARRA_SIGN_IDENTITY` to your Developer ID Application identity and `PARRA_NOTARY_PROFILE` to an existing `notarytool` Keychain profile, then run the packaging script.
 
-GitHub release builds check for updates when Parra opens and every six hours while it runs. **Download Update…** appears in the menu when a newer release includes a DMG. Install by quitting Parra and replacing the app in the same location. Ad hoc updates can require a fresh Accessibility grant.
+GitHub release builds check for updates when Parra opens and every six hours while it runs. **Download Update…** appears in the menu when a newer release includes a DMG. Open the new DMG and double-click Parra. It quits the running copy, replaces it in Applications and reopens. Ad hoc updates can require a fresh Accessibility grant, so the setup guide reopens when Parra loses it.
