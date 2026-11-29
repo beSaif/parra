@@ -56,6 +56,8 @@ final class Onboarding: NSObject, NSWindowDelegate {
     private let hooks: Hooks
     private let stage = NSView()
     private let body = NSStackView()
+    private let divider = NSBox()
+    private let bar = NSStackView()
     private let dots = PageDots(count: Page.allCases.count)
     private let backButton = NSButton(title: "Back", target: nil, action: nil)
     private let nextButton = NSButton(title: "Continue", target: nil, action: nil)
@@ -141,7 +143,6 @@ final class Onboarding: NSObject, NSWindowDelegate {
         body.orientation = .vertical
         body.alignment = .leading
         body.spacing = 12
-        let divider = NSBox()
         divider.boxType = .separator
         backButton.bezelStyle = .rounded
         backButton.target = self
@@ -149,7 +150,6 @@ final class Onboarding: NSObject, NSWindowDelegate {
         nextButton.bezelStyle = .rounded
         nextButton.target = self
         nextButton.action = #selector(goNext)
-        let bar = NSStackView()
         bar.addView(dots, in: .leading)
         bar.addView(backButton, in: .trailing)
         bar.addView(nextButton, in: .trailing)
@@ -165,7 +165,7 @@ final class Onboarding: NSObject, NSWindowDelegate {
             body.topAnchor.constraint(equalTo: stage.bottomAnchor, constant: 22),
             body.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 32),
             body.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -32),
-            body.bottomAnchor.constraint(lessThanOrEqualTo: divider.topAnchor, constant: -12),
+            body.bottomAnchor.constraint(lessThanOrEqualTo: divider.topAnchor, constant: -24),
             divider.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             divider.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             divider.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -12),
@@ -204,6 +204,18 @@ final class Onboarding: NSObject, NSWindowDelegate {
         // While a step waits on an action, Return belongs to that action's button.
         nextButton.keyEquivalent = waiting ? "" : "\r"
         dots.current = page.rawValue
+        fitWindow()
+    }
+
+    /// Sizes the window to the page so short pages don't leave empty space. The top edge stays put.
+    private func fitWindow() {
+        body.layoutSubtreeIfNeeded()
+        bar.layoutSubtreeIfNeeded()
+        let height = 18 + 210 + 22 + ceil(body.fittingSize.height) + 24 + divider.fittingSize.height + 12 + ceil(bar.fittingSize.height) + 14
+        var frame = window.frameRect(forContentRect: NSRect(x: 0, y: 0, width: 640, height: height))
+        frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+        guard frame != window.frame else { return }
+        window.setFrame(frame, display: true, animate: window.isVisible)
     }
 
     @objc private func goNext() {
@@ -243,98 +255,67 @@ final class Onboarding: NSObject, NSWindowDelegate {
 
     private func makeBody(_ state: State) -> [NSView] {
         let shortcut = state.shortcut
+        let hold = shortcut.usesCapsLock ? "Tap Caps Lock" : "Hold \(shortcut.label)"
         switch page {
         case .welcome:
             return [
                 heading("Welcome to Parra"),
-                paragraph("Talk instead of typing, in any app. Hold a shortcut, say what you want to write, and let go. Parra types it where your cursor is."),
-                hint("menubar.arrow.up.rectangle",
-                     "Parra lives in the menu bar at the top of your screen, not in the Dock. Setup takes about a minute."),
-                checklist([
-                    ("mic", "Microphone", "so Parra can hear you"),
-                    ("doc.on.clipboard", "Paste access", "so your words land in other apps"),
-                    ("keyboard", "Your shortcut", "how to start and stop"),
-                    ("terminal", "Claude Code or Codex", "turns speech into text")
-                ])
+                paragraph("Hold a shortcut, speak, and let go. Parra types your words where your cursor is."),
+                hint("menubar.arrow.up.rectangle", "Parra lives in the menu bar, not the Dock.")
             ]
 
         case .microphone:
-            var views: [NSView] = [
-                heading("Let Parra hear you"),
-                paragraph("Parra uses your microphone only while you dictate. Nothing is recorded in the background.")
-            ]
+            var views: [NSView] = [heading("Allow the microphone"), paragraph("Parra listens only while you dictate.")]
             switch state.microphone {
             case .authorized:
-                views.append(status("checkmark.circle.fill", "Microphone access is on.", .systemGreen))
+                views.append(status("checkmark.circle.fill", "Microphone is on.", .systemGreen))
             case .notDetermined:
-                views.append(row([button("Allow Microphone", #selector(allowMicrophone), primary: true),
-                                  caption("macOS asks next. Click Allow.")]))
+                views.append(row([button("Allow Microphone", #selector(allowMicrophone), primary: true), caption("Then click Allow.")]))
             default:
-                views.append(status("exclamationmark.triangle.fill", "Parra can’t use the microphone yet.", .systemOrange))
-                views.append(row([button("Open Microphone Settings", #selector(openMicrophoneSettings), primary: true),
-                                  caption("Switch on Parra, then come back here.")]))
+                views.append(row([button("Open Settings", #selector(openMicrophoneSettings), primary: true), caption("Switch on Parra.")]))
             }
             return views
 
         case .accessibility:
-            var views: [NSView] = [
-                heading("Let Parra paste for you"),
-                paragraph("To type your words into other apps, Parra needs Accessibility access. Without it, your words are only saved to History in Parra’s menu.")
-            ]
+            var views: [NSView] = [heading("Allow pasting"), paragraph("Parra needs Accessibility access to type into other apps.")]
             if state.canPaste {
                 views.append(status("checkmark.circle.fill", "Parra can paste.", .systemGreen))
                 return views
             }
-            let path = Bundle.main.bundlePath
-            let chooseParra = path.hasPrefix("/Applications/")
-                ? "choose Parra in Applications"
-                : "choose this copy of Parra: " + (path as NSString).abbreviatingWithTildeInPath
             let modern = ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 13, minorVersion: 0, patchVersion: 0))
-            views.append(steps(modern ? [
-                "Click Open Accessibility Settings. If macOS shows a message first, click Open System Settings.",
-                "You’ll land in Privacy & Security → Accessibility. (Not the Accessibility item in the sidebar.)",
-                "Switch on Parra. If Parra isn’t in the list, click +, then " + chooseParra + "."
-            ] : [
-                "Click Open Accessibility Settings. If macOS shows a message first, click Open System Preferences.",
-                "In Security & Privacy → Privacy → Accessibility, click the lock to make changes.",
-                "Tick Parra. If Parra isn’t in the list, click +, then " + chooseParra + "."
-            ]))
+            views.append(path(modern
+                ? ["Privacy & Security", "Accessibility", "Switch on Parra"]
+                : ["Security & Privacy → Privacy", "Accessibility", "Unlock, then tick Parra"]))
             let spinner = NSProgressIndicator()
             spinner.style = .spinning
             spinner.controlSize = .small
             spinner.startAnimation(nil)
-            views.append(row([button("Open Accessibility Settings", #selector(openAccessibility), primary: true),
-                              spinner, caption("Waiting for Parra to be switched on…")]))
-            views.append(caption("Parra is on but this page hasn’t changed? Select Parra, remove it with −, add it again with +, then reopen Parra.",
-                                 wrap: true))
+            views.append(row([button("Open Settings", #selector(openAccessibility), primary: true), spinner, caption("Waiting…")]))
+            let bundle = Bundle.main.bundlePath
+            let pick = bundle.hasPrefix("/Applications/") ? "Parra from Applications" : (bundle as NSString).abbreviatingWithTildeInPath
+            views.append(caption("Not listed? Click + and choose \(pick). Already on? Remove it with −, then add it again.", wrap: true))
             return views
 
         case .shortcut:
-            let label = shortcut.label
             return [
-                heading(shortcut.usesCapsLock ? "Tap Caps Lock to talk" : "Hold \(label) to talk"),
-                paragraph(shortcut.usesCapsLock
-                    ? "Click into any text box, tap Caps Lock and speak. Tap it again, and your words appear a moment later."
-                    : "Click into any text box, hold \(label) and speak. Let go, and your words appear a moment later."),
-                hint("keyboard",
-                     "To change the shortcut, switch between Claude Code and Codex, or reuse your last five transcripts, click the Parra icon in the menu bar.")
+                heading(shortcut.usesCapsLock ? "Tap Caps Lock to talk" : "\(hold) to talk"),
+                paragraph(shortcut.usesCapsLock ? "Tap again to stop. Your words appear at your cursor."
+                                                : "Let go to stop. Your words appear at your cursor."),
+                hint("keyboard", "Change it any time from Parra’s menu bar icon.")
             ]
 
         case .harness:
             let ready = state.anyReady
             var views: [NSView] = [
-                heading(ready ? "You’re ready to dictate" : "Last step: connect Claude Code or Codex"),
-                paragraph("Parra turns your voice into text through Claude Code or Codex, using the sign-in you already have. You need just one of them.")
+                heading(ready ? "You’re all set" : "Install Claude Code or Codex"),
+                paragraph(ready ? "\(hold) in any app to dictate." : "Parra needs one of them to turn speech into text.")
             ]
             views += Harness.allCases.map { harnessRow($0, state) }
-            if ready {
-                let action = shortcut.usesCapsLock ? "Tap Caps Lock" : "Hold \(shortcut.label)"
-                views.append(callout("checkmark.circle.fill", "Parra will use \(state.harness.rawValue). \(action) in any app to dictate.", .systemGreen))
-            } else {
+            if !ready {
                 views.append(callout("exclamationmark.triangle.fill",
-                                     "Parra won’t work until one of these is installed and signed in. Copy a command, paste it into Terminal, and press Return. This page updates by itself.",
+                                     "Parra won’t work until one is installed and signed in. Paste a command into Terminal and press Return.",
                                      .systemOrange))
-                views.append(row([button("Open Terminal", #selector(openTerminal)), button("Check Again", #selector(checkAgain))]))
+                views.append(button("Open Terminal", #selector(openTerminal)))
             }
             return views
         }
@@ -350,7 +331,7 @@ final class Onboarding: NSObject, NSWindowDelegate {
         let label: String, colour: NSColor
         switch readiness {
         case .ready: (label, colour) = ("Ready", .systemGreen)
-        case .signedOut: (label, colour) = ("Installed · not signed in", .systemOrange)
+        case .signedOut: (label, colour) = ("Not signed in", .systemOrange)
         case .notInstalled: (label, colour) = ("Not installed", .secondaryLabelColor)
         }
         let badge = NSTextField(labelWithString: label)
@@ -418,11 +399,6 @@ final class Onboarding: NSObject, NSWindowDelegate {
         NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
     }
 
-    @objc private func checkAgain() {
-        state = nil
-        refresh()
-    }
-
     // MARK: - Building blocks
 
     private func heading(_ text: String) -> NSView {
@@ -486,46 +462,18 @@ final class Onboarding: NSObject, NSWindowDelegate {
                               padding: NSEdgeInsets(top: 9, left: 12, bottom: 9, right: 12)))
     }
 
-    /// The setup steps ahead, two to a row.
-    private func checklist(_ items: [(symbol: String, title: String, detail: String)]) -> NSView {
-        let cells = items.map { item -> NSView in
-            let title = NSTextField(labelWithString: item.title)
-            title.font = .systemFont(ofSize: 12.5, weight: .semibold)
-            let text = NSStackView(views: [title, caption(item.detail)])
-            text.orientation = .vertical
-            text.alignment = .leading
-            text.spacing = 1
-            let cell = NSStackView(views: [symbolView(item.symbol, .controlAccentColor, size: 16), text])
-            cell.spacing = 10
-            let card = Card(cell, padding: NSEdgeInsets(top: 9, left: 12, bottom: 9, right: 12))
-            card.translatesAutoresizingMaskIntoConstraints = false
-            card.widthAnchor.constraint(equalToConstant: (Self.bodyWidth - 10) / 2).isActive = true
-            return card
+    /// Numbered steps on one line, matching the numbers in the picture above.
+    private func path(_ items: [String]) -> NSView {
+        let steps = items.enumerated().map { index, text -> NSView in
+            let label = NSTextField(labelWithString: text)
+            label.font = .systemFont(ofSize: 12.5, weight: .medium)
+            let step = NSStackView(views: [StepNumber(index + 1), label])
+            step.spacing = 6
+            return step
         }
-        let rows = stride(from: 0, to: cells.count, by: 2).map { index -> NSView in
-            let row = NSStackView(views: Array(cells[index..<min(index + 2, cells.count)]))
-            row.spacing = 10
-            return row
-        }
-        let grid = NSStackView(views: rows)
-        grid.orientation = .vertical
-        grid.alignment = .leading
-        grid.spacing = 10
-        return grid
-    }
-
-    private func steps(_ items: [String]) -> NSView {
-        let rows = items.enumerated().map { index, text -> NSView in
-            let row = NSStackView(views: [StepNumber(index + 1), wrapping(text, size: 12.5, colour: .labelColor, width: Self.bodyWidth - 30)])
-            row.alignment = .top
-            row.spacing = 10
-            return row
-        }
-        let list = NSStackView(views: rows)
-        list.orientation = .vertical
-        list.alignment = .leading
-        list.spacing = 7
-        return list
+        let line = NSStackView(views: steps)
+        line.spacing = 18
+        return line
     }
 
     private func row(_ views: [NSView]) -> NSView {

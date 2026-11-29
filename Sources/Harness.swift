@@ -34,8 +34,8 @@ enum Harness: String, CaseIterable {
     /// Which account the harness signs in with.
     var account: String {
         switch self {
-        case .claude: return "with your Claude subscription"
-        case .codex: return "with your ChatGPT account"
+        case .claude: return "Claude subscription"
+        case .codex: return "ChatGPT account"
         }
     }
 
