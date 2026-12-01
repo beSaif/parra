@@ -320,7 +320,8 @@ final class ShortcutScene: Scene {
 final class HarnessScene: Scene {
     enum Step {
         case command(String, note: String)
-        case ready(Harness)
+        /// What turns speech into text, and how it connects.
+        case ready(String, detail: String)
     }
 
     private let step: Step
@@ -338,7 +339,7 @@ final class HarnessScene: Scene {
     override func drawScene(at t: Double) {
         switch step {
         case let .command(command, note): terminal(command, note: note, at: t)
-        case let .ready(harness): connected(harness, at: t)
+        case let .ready(name, detail): connected(name, detail: detail, at: t)
         }
     }
 
@@ -381,7 +382,7 @@ final class HarnessScene: Scene {
         keycap("return", in: NSRect(x: keys.minX + 96, y: keys.minY, width: 84, height: 34), pressed: returning, dark: true)
     }
 
-    private func connected(_ harness: Harness, at t: Double) {
+    private func connected(_ name: String, detail: String, at t: Double) {
         let y = bounds.midY - 12
         let nodes = [bounds.midX - 190, bounds.midX, bounds.midX + 190]
         NSColor.separatorColor.setStroke()
@@ -404,8 +405,8 @@ final class HarnessScene: Scene {
         let card = NSRect(x: nodes[1] - 62, y: y - 32, width: 124, height: 64)
         shadowed(blur: 8, alpha: 0.12) { self.fill(card, radius: 12, .controlBackgroundColor) }
         outline(card, radius: 12, .separatorColor)
-        write(harness.rawValue, in: NSRect(x: card.minX, y: card.minY + 10, width: card.width, height: 22), size: 13, weight: .semibold)
-        write("Signed in", in: NSRect(x: card.minX, y: card.minY + 34, width: card.width, height: 16), size: 11, color: .systemGreen)
+        write(name, in: NSRect(x: card.minX, y: card.minY + 10, width: card.width, height: 22), size: 13, weight: .semibold)
+        write(detail, in: NSRect(x: card.minX, y: card.minY + 34, width: card.width, height: 16), size: 11, color: .systemGreen)
         checkmark(center: NSPoint(x: card.maxX - 4, y: card.minY + 4), size: 22)
 
         let field = NSRect(x: nodes[2] - 60, y: y - 17, width: 120, height: 34)
