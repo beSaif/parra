@@ -15,7 +15,8 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var capsLock: CapsLockKey?
     private var eventHandler: EventHandlerRef?
     private var recording: UUID?
-    private var liveDictation: OpenAIDictation?
+    private var liveDictation: LiveDictation?
+    private var releasing = false
     private var requestingMicrophoneAccess = false
     private var isTranscribing = false
     private var pendingDictations: [Dictation] = []
@@ -34,11 +35,11 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private struct Dictation {
         let audio: Data
         let harness: Harness
-        /// Set when the person's OpenAI API key handles this dictation instead of the harness.
-        let live: OpenAIDictation?
+        /// Set when the audio streamed to the service while the person talked.
+        let live: LiveDictation?
         let destination: PasteDestination
 
-        var serviceName: String { live == nil ? harness.rawValue : "OpenAI" }
+        var serviceName: String { live?.serviceName ?? harness.rawValue }
     }
 
     /// The free harness is the default. A saved OpenAI API key is a paid, opt-in upgrade that takes over
@@ -451,14 +452,16 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
         case .authorized:
-            var live: OpenAIDictation?
+            // Connect now, so the audio streams while the person talks.
+            var live: LiveDictation?
             if usingKey {
                 guard let key = OpenAIKey.read() else {
                     indicator.show("Couldn’t read your OpenAI API key", dismissAfter: 4)
                     return
                 }
-                // Connect now, so the audio streams while the person talks.
                 live = OpenAIDictation(key: key)
+            } else if harness == .claude {
+                live = ClaudeDictation()
             }
             let id = UUID()
             recording = id
@@ -486,7 +489,20 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    /// People let go as their last word ends, often a moment before. Keep listening briefly so it isn't clipped.
+    private static let recordingTail: TimeInterval = 0.4
+
     private func release() {
+        guard let id = recording, !releasing else { return }
+        releasing = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.recordingTail) { [weak self] in
+            guard let self, self.recording == id else { return }
+            self.releasing = false
+            self.stopRecording()
+        }
+    }
+
+    private func stopRecording() {
         guard recording != nil else { return }
         microphone.stop()
         recording = nil
