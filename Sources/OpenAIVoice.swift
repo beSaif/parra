@@ -58,7 +58,8 @@ enum OpenAIKey {
 /// One dictation through the OpenAI Realtime API. It connects when recording starts and streams audio
 /// while the person talks, so letting go only has to commit the last moment of speech. If the live
 /// connection fails, it uploads the whole recording to the file transcription endpoint instead.
-final class OpenAIDictation {
+final class OpenAIDictation: LiveDictation {
+    let serviceName = "OpenAI"
     private static let liveModel = "gpt-live-transcribe"
     private static let fileModel = "gpt-transcribe"
     /// About 100 ms of 24 kHz PCM16, so each message carries a useful amount of audio.
