@@ -1,61 +1,52 @@
-# Parra
+<p align="center">
+  <img src="website/logo.png" width="96" alt="Parra" />
+</p>
 
-Parra is a lightweight macOS menu bar app. Hold a shortcut to record, then release to send the audio to your selected harness. Parra pastes the returned transcript into the active text field. It stays small by using native Swift and macOS frameworks for recording and paste. Speech-to-text runs remotely, so the app ships without a model.
+<h1 align="center">Parra</h1>
 
-## What you need
+<p align="center">Hold a key, talk, let go. Your words land in whatever you're typing.</p>
 
-- **One signed-in harness.** Use either Claude Code with a compatible Claude subscription or the Codex CLI signed in with ChatGPT.
-- **Internet and microphone access** for dictation, plus **Accessibility access** for automatic paste.
+Parra is a macOS menu bar app for dictation, and the whole download is **1.1 MB**. That's about as small as a dictation app gets: it's native Swift and ships no speech model. Transcription runs through Claude Code or Codex on your Claude or ChatGPT account, free plans included, so dictation costs nothing extra. Want it faster? Add your own OpenAI API key.
 
-## Set up
+<p align="center">
+  <img src="docs/settings.png" width="520" alt="Parra Settings: pick Claude Code, Codex or your OpenAI key, and your shortcut" />
+</p>
 
-Open `Parra.dmg` and double-click Parra. It copies itself into Applications, ejects the disk and opens from there.
+**[Download Parra.dmg](https://github.com/rabeeh-ta/parra/releases/latest/download/Parra.dmg)** (1.1 MB) · macOS 11+, Apple silicon and Intel
 
-Parra isn't notarized yet, so macOS may say **Apple could not verify “Parra.app” is free of malware**. To open it anyway:
+## Use it
 
-1. Click **Done** on the alert.
-2. Open **System Settings → Privacy & Security** and scroll down to **Security**.
-3. Next to “Parra.app” was blocked, click **Open Anyway**, then confirm with your password.
+1. Open the DMG and double-click Parra. It moves itself to Applications.
+2. Follow the setup guide: microphone, Accessibility (for paste) and your shortcut.
+3. Hold **⌃⌥Space**, speak, release. The text is pasted where your cursor is.
 
-Parra then installs and opens. You only need to do this once. The **Open Anyway** button shows for about an hour after macOS blocks the app, so if it's missing, double-click Parra in the disk image again first. On macOS 11 and 12, the button is under **System Preferences → Security & Privacy → General**.
+You need one of:
 
-The first time Parra opens, a setup guide walks you through microphone access, Accessibility for paste and your shortcut. It ends by checking that Claude Code or Codex is installed and signed in, and shows the command to run if neither is. Reopen it any time from **Set Up Parra…** in Parra's menu. The steps below are the same, done by hand.
+- **Claude Code**, signed in with `claude auth login`
+- **Codex CLI**, signed in with `codex login` (ChatGPT)
+- **An OpenAI API key** (faster, billed per use, kept in your Keychain)
 
-1. Install the Claude Code CLI or Codex CLI, then sign in to Claude Code with `claude auth login` or to Codex with `codex login` using ChatGPT.
-2. Open `Parra.app`, choose the matching service under **Harness**, and place your cursor in a text field.
-3. Hold **⌃⌥Space** until the waveform appears, speak, and release. Allow microphone access the first time and hold the shortcut again.
-4. For automatic paste, choose **Enable Accessibility for Paste…** in Parra’s menu and add the current `Parra.app` under **System Settings → Privacy & Security → Accessibility**. If the first transcript was saved before you granted access, click it under **History** to paste it. The Harness menu shows which CLI to install when Parra cannot find it.
+The menu bar icon keeps your last five transcripts. **Settings** (⌘,) switches service and shortcut: ⌃⌥Space, F8, Caps Lock (tap to start, tap to send) or one you record.
 
-Click the waveform in the menu bar to reuse any of the five most recent transcripts, switch the active harness, open **Settings…** (⌘,) or quit. Clicking a transcript under **History** pastes it where your cursor was and leaves it on the clipboard. Without Accessibility access, it only copies. Parra restores the clipboard after pasting unless you copy something else in the meantime. If the target app or a detectable focused field changes during transcription, the result goes to History.
+<details>
+<summary>macOS says it can't verify Parra</summary>
 
-The **Shortcut** section of **Settings** lists every shortcut you can use and selects the active one. Hold ⌃⌥Space, F8 or a shortcut you recorded while you speak, then let go to send. Choose **Caps Lock** to tap once to start and tap again to send. While Caps Lock is your shortcut, Parra switches the capitals lock back off after each tap, so the key no longer types capitals. If a very quick tap doesn't start or stop dictation, hold the key a moment longer. Caps Lock needs **Input Monitoring**: enable Parra under **System Settings → Privacy & Security → Input Monitoring**, reopen Parra if macOS asks, then choose Caps Lock again.
+Parra isn't notarized yet. Click **Done**, open **System Settings → Privacy & Security**, scroll to **Security** and click **Open Anyway** next to Parra. You only do this once. If the button is missing, double-click Parra in the DMG again first.
 
-To add a shortcut, click **Record New Shortcut…** in Settings and press the keys. Use Control with a key, such as ⌃⌥D, or a function key. The recorder rejects keys that would type text and shortcuts that macOS or another app already uses. Press Return to save. Recorded shortcuts join the list, which holds up to five, and each has a **Remove** button.
+</details>
 
-Parra keeps audio in memory during recording and sends it to the selected service on release. It stores the five text transcripts locally. Both services use undocumented dictation endpoints that can change. Claude Code requests English. Codex lets the service detect the language and uses the CLI's ChatGPT login from its auth file or direct macOS Keychain store. If your sign-in expires, renew it with the matching CLI.
+<details>
+<summary>Privacy</summary>
 
-## Optional: faster dictation with your own OpenAI API key
+Audio stays in memory and goes only to the service you picked. Parra stores your last five transcripts locally, nothing else. Claude Code and Codex use undocumented dictation endpoints that may change.
 
-Claude Code and Codex are free with your subscription, and Parra uses them by default. If you want transcripts sooner and don't mind paying per use, add an OpenAI API key from [platform.openai.com](https://platform.openai.com/api-keys): paste it into the **OpenAI API** row on the last page of the setup guide or in **Settings**, then click **Save**. **Harness → Add OpenAI API Key…** opens Settings. Parra keeps the key in your Keychain and uses it in place of Claude Code or Codex. While you hold the shortcut, Parra streams your voice to OpenAI's Realtime API (`gpt-live-transcribe`), so the transcript is ready moments after you let go. If the live connection fails, Parra uploads the recording to the file transcription endpoint (`gpt-transcribe`) instead. Usage is billed to your OpenAI account.
-
-Pick Claude Code or Codex in Settings or under **Harness** to switch back without deleting the key, and **OpenAI API** to use it again. **Remove Key** in Settings deletes it. After an ad hoc rebuild or update, macOS may ask once whether Parra can read the key. Click **Always Allow**.
-
-On macOS 11 and 12, Accessibility is under **System Preferences → Security & Privacy → Privacy**. On newer versions it is under **System Settings → Privacy & Security**.
-
-The app’s deployment target covers Big Sur 11, Monterey 12, Ventura 13, Sonoma 14, Sequoia 15, Tahoe 26, and Golden Gate 27. Dictation also requires a compatible CLI and login. The upstream requirements list [macOS 13+ for Claude Code](https://code.claude.com/docs/en/setup#system-requirements) and [macOS 12+ for the Codex CLI](https://github.com/openai/codex/blob/main/docs/install.md#system-requirements). A standard provider setup on Big Sur is therefore outside the documented requirements.
+</details>
 
 ## Build
 
-Run `./build.sh` with Apple's Command Line Tools. Use `./build.sh --run` to build and open the app. Set `PARRA_SIGN_IDENTITY` to a local signing identity if you want macOS permissions to survive rebuilds reliably.
+```sh
+./build.sh --run        # build and open
+./package-dmg.sh        # universal build → dist/Parra.dmg
+```
 
-If Parra looks enabled but still reports missing Accessibility access after a rebuild, quit Parra, remove the old Parra entry with **−**, add the current app with **+**, then reopen it from Finder. Ad hoc builds can acquire a new signing identity when the binary changes.
-
-## Downloads and releases
-
-`./package-dmg.sh` builds a universal app and packages it as `dist/Parra.dmg`. It needs Python 3.10 or later and installs the pinned `dmgbuild` it uses to lay out the installer window into a temporary folder. Opening Parra from any read-only disk image installs it into `/Applications`; builds run from anywhere else start normally. The release targets macOS 11 or later on Apple silicon and Intel. To build the app without the installer, run `./build.sh --universal`.
-
-The workflow in `.github/workflows/release.yml` builds the DMG on pushes to `master`, publishes it to GitHub Releases under a numbered, commit-specific tag, then deploys the landing page from `website/` to GitHub Pages. The page’s download button always points to the DMG on the latest release. In the repository’s **Settings → Pages**, select **GitHub Actions** as the publishing source. If the first deployment ran before Pages was enabled, rerun it from the **Actions** tab.
-
-GitHub builds use ad hoc signing until a Developer ID signing identity and notarization credentials are configured. Public downloads may trigger Gatekeeper; [Set up](#set-up) explains how to open them anyway. For a notarized local build, set `PARRA_SIGN_IDENTITY` to your Developer ID Application identity and `PARRA_NOTARY_PROFILE` to an existing `notarytool` Keychain profile, then run the packaging script.
-
-GitHub release builds check for updates when Parra opens and every six hours while it runs. **Download Update…** appears in the menu when a newer release includes a DMG. Open the new DMG and double-click Parra. It quits the running copy, replaces it in Applications and reopens. Ad hoc updates can require a fresh Accessibility grant, so the setup guide reopens when Parra loses it.
+Needs Apple's Command Line Tools (and Python 3.10+ for the DMG). Set `PARRA_SIGN_IDENTITY` so macOS permissions survive rebuilds. Pushes to `master` build the DMG, publish a GitHub release and deploy `website/` to GitHub Pages.
