@@ -22,6 +22,26 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      # Every release signs with the same certificate, so macOS keeps Parra's permissions across updates.
+      - name: Install signing certificate
+        env:
+          CERTIFICATE: ${{ secrets.PARRA_SIGNING_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.PARRA_SIGNING_CERTIFICATE_PASSWORD }}
+        run: |
+          if [[ -z "$CERTIFICATE" || -z "$CERTIFICATE_PASSWORD" ]]; then
+            echo "::error::Add the PARRA_SIGNING_CERTIFICATE secrets (see make-signing-certificate.sh). Without them, every update asks for permissions again."
+            exit 1
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password="$(openssl rand -base64 24)"
+          echo "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/parra-signing.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/parra-signing.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/parra-signing.p12"
       - name: Build and verify universal DMG
         env:
           PARRA_RELEASE_BUILD: ${{ github.run_number }}
@@ -37,7 +57,7 @@ jobs:
           else
             gh release create "$tag" dist/Parra.dmg --target "$GITHUB_SHA" \
               --title "Parra ${GITHUB_SHA:0:8}" --latest \
-              --notes "Universal build for macOS 11+. Dictation requires a compatible Claude Code or Codex CLI and login. This build is ad hoc signed and is not notarized. If macOS says Apple could not verify Parra, open System Settings → Privacy & Security, scroll down to Security and click Open Anyway."
+              --notes "Universal build for macOS 11+. Dictation requires a compatible Claude Code or Codex CLI and login. This build is not notarized. If macOS says Apple could not verify Parra, open System Settings → Privacy & Security, scroll down to Security and click Open Anyway."
           fi
       - name: Prepare site for this release
         run: |

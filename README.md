@@ -46,9 +46,9 @@ The app’s deployment target covers Big Sur 11, Monterey 12, Ventura 13, Sonoma
 
 ## Build
 
-Run `./build.sh` with Apple's Command Line Tools. Use `./build.sh --run` to build and open the app. Set `PARRA_SIGN_IDENTITY` to a local signing identity if you want macOS permissions to survive rebuilds reliably.
+Run `./build.sh` with Apple's Command Line Tools. Use `./build.sh --run` to build and open the app. Builds sign with the **Parra Self-Signed** certificate when it's in your keychain, so macOS keeps Parra's permissions across rebuilds and updates. Run `./make-signing-certificate.sh` once to create it; it also prints the commands that give the release workflow a copy. Set `PARRA_SIGN_IDENTITY` to sign with a different identity. Without either, builds are ad hoc signed.
 
-If Parra looks enabled but still reports missing Accessibility access after a rebuild, quit Parra, remove the old Parra entry with **−**, add the current app with **+**, then reopen it from Finder. Ad hoc builds can acquire a new signing identity when the binary changes.
+If Parra looks enabled but still reports missing Accessibility access after a rebuild, quit Parra, remove the old Parra entry with **−**, add the current app with **+**, then reopen it from Finder. Ad hoc builds get a new signing identity whenever the binary changes.
 
 ## Downloads and releases
 
@@ -56,6 +56,6 @@ If Parra looks enabled but still reports missing Accessibility access after a re
 
 The workflow in `.github/workflows/release.yml` builds the DMG on pushes to `master`, publishes it to GitHub Releases under a numbered, commit-specific tag, then deploys the landing page from `website/` to GitHub Pages. The page’s download button always points to the DMG on the latest release. In the repository’s **Settings → Pages**, select **GitHub Actions** as the publishing source. If the first deployment ran before Pages was enabled, rerun it from the **Actions** tab.
 
-GitHub builds use ad hoc signing until a Developer ID signing identity and notarization credentials are configured. Public downloads may trigger Gatekeeper; [Set up](#set-up) explains how to open them anyway. For a notarized local build, set `PARRA_SIGN_IDENTITY` to your Developer ID Application identity and `PARRA_NOTARY_PROFILE` to an existing `notarytool` Keychain profile, then run the packaging script.
+GitHub builds sign with the self-signed certificate from the `PARRA_SIGNING_CERTIFICATE` and `PARRA_SIGNING_CERTIFICATE_PASSWORD` secrets, and the workflow fails without them. They aren't notarized, so public downloads may trigger Gatekeeper; [Set up](#set-up) explains how to open them anyway. For a notarized local build, set `PARRA_SIGN_IDENTITY` to your Developer ID Application identity and `PARRA_NOTARY_PROFILE` to an existing `notarytool` Keychain profile, then run the packaging script.
 
-GitHub release builds check for updates when Parra opens and every six hours while it runs. **Download Update…** appears in the menu when a newer release includes a DMG. Open the new DMG and double-click Parra. It quits the running copy, replaces it in Applications and reopens. Ad hoc updates can require a fresh Accessibility grant, so the setup guide reopens when Parra loses it.
+GitHub release builds check for updates when Parra opens and every six hours while it runs. **Download Update…** appears in the menu when a newer release includes a DMG. Open the new DMG and double-click Parra. It quits the running copy, replaces it in Applications and reopens. Updates keep their permissions because every release is signed with the same certificate. If Parra loses Accessibility access anyway, the setup guide reopens.
