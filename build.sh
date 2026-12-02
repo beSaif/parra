@@ -30,7 +30,16 @@ cp Resources/Parra.icns Resources/MenuBarMic.png Parra.app/Contents/Resources/
 xcrun lipo -create "$build_dir"/Parra-* -output Parra.app/Contents/MacOS/Parra
 # Drop local symbols; they only help debuggers and add about a third to the binary.
 xcrun strip -x Parra.app/Contents/MacOS/Parra
-sign_args=(--force --sign "${PARRA_SIGN_IDENTITY:--}")
+# Sign with a stable identity when there is one, so macOS keeps Parra's permissions across builds.
+# make-signing-certificate.sh creates it. Without one, the build is ad hoc signed.
+identity="${PARRA_SIGN_IDENTITY:-}"
+if [[ -z "$identity" ]]; then
+    identity="$(security find-certificate -c "Parra Self-Signed" -Z 2>/dev/null | awk '/SHA-1 hash:/ { print $3; exit }')"
+fi
+if [[ -z "$identity" ]]; then
+    print -u2 "No Parra signing certificate; signing ad hoc. macOS will ask for permissions again after updating."
+fi
+sign_args=(--force --sign "${identity:--}")
 if [[ -n "${PARRA_NOTARY_PROFILE:-}" ]]; then
     sign_args+=(--timestamp --options runtime)
 fi
