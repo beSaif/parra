@@ -9,7 +9,10 @@
 Parra is a macOS menu bar app for dictation, and the whole download is **1.1 MB**. That's about as small as a dictation app gets: it's native Swift and ships no speech model. Transcription runs through Claude Code or Codex on your Claude or ChatGPT account, free plans included, so dictation costs nothing extra. Want it faster? Add your own OpenAI API key.
 
 <p align="center">
-  <img src="docs/settings.png" width="520" alt="Parra Settings: pick Claude Code, Codex or your OpenAI key, and your shortcut" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/setup-dark.gif">
+    <img src="docs/setup-light.gif" width="640" alt="Hold ⌃⌥Space, speak, and your words appear where you're typing" />
+  </picture>
 </p>
 
 **[Download Parra.dmg](https://github.com/rabeeh-ta/parra/releases/latest/download/Parra.dmg)** (1.1 MB) · macOS 11+, Apple silicon and Intel
