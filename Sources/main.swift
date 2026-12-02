@@ -26,7 +26,7 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let historyMenu = NSMenu()
     private let releaseUpdates = ReleaseUpdates()
     private var updateTimer: Timer?
-    private var availableUpdate: URL?
+    private lazy var updateStatus: UpdateStatus = releaseUpdates == nil ? .unavailable : .notChecked
     private var onboarding: Onboarding?
     private var settings: SettingsWindow?
     private let emptyHistoryItem = NSMenuItem(title: "No transcripts yet", action: nil, keyEquivalent: "")
@@ -180,7 +180,10 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 customShortcuts: { [unowned self] in self.customShortcuts },
                 selectShortcut: { [unowned self] in self.chooseShortcut($0) },
                 recordShortcut: { [unowned self] in self.recordShortcut() },
-                removeShortcut: { [unowned self] in self.removeShortcut($0) }
+                removeShortcut: { [unowned self] in self.removeShortcut($0) },
+                updateStatus: { [unowned self] in self.updateStatus },
+                checkForUpdates: { [unowned self] in self.checkForUpdates(manual: true) },
+                openReleasePage: { NSWorkspace.shared.open($0) }
             ))
         }
         settings?.show()
@@ -247,10 +250,19 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
             item.toolTip = Bundle.main.bundlePath
             menu.addItem(item)
         }
-        if let availableUpdate {
-            let item = NSMenuItem(title: "Download Update…", action: #selector(openUpdate(_:)), keyEquivalent: "")
+        if releaseUpdates != nil {
+            let item: NSMenuItem
+            switch updateStatus {
+            case .installFailed(let page):
+                item = NSMenuItem(title: "Download Update…", action: #selector(openUpdate(_:)), keyEquivalent: "")
+                item.representedObject = page
+            case .checking, .updating:
+                item = NSMenuItem(title: updateStatus == .checking ? "Checking for Updates…" : "Installing Update…",
+                                  action: nil, keyEquivalent: "")
+            default:
+                item = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdatesNow), keyEquivalent: "")
+            }
             item.target = self
-            item.representedObject = availableUpdate
             menu.addItem(item)
         }
         // Offer the guide only while something is missing; it comes back if access or sign-in is lost.
@@ -266,10 +278,57 @@ private final class Parra: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: "Quit Parra", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
-    private func checkForUpdates() {
-        releaseUpdates?.check { [weak self] url in
-            guard let url else { return }
-            DispatchQueue.main.async { self?.availableUpdate = url }
+    @objc private func checkForUpdatesNow() {
+        checkForUpdates(manual: true)
+    }
+
+    /// A manual check says how it went; the automatic ones stay quiet unless they find an update.
+    private func checkForUpdates(manual: Bool = false) {
+        guard let releaseUpdates, !updateStatus.isBusy else { return }
+        if manual { updateStatus = .checking }
+        releaseUpdates.check { [weak self] result in
+            DispatchQueue.main.async {
+                guard let self, self.updateStatus != .updating else { return }
+                switch result {
+                case .update(let update):
+                    if manual { self.showDictationStatus("Downloading update…", dismissAfter: 3) }
+                    self.installUpdate(update)
+                case .upToDate:
+                    self.updateStatus = .upToDate
+                    if manual { self.showDictationStatus("Parra is up to date", dismissAfter: 2) }
+                case .failed:
+                    if manual {
+                        self.updateStatus = .checkFailed
+                        self.showDictationStatus("Couldn't check for updates", dismissAfter: 3)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Nothing is being recorded, transcribed or pasted, so restarting Parra loses nothing.
+    private var isIdle: Bool {
+        recording == nil && !isTranscribing && pendingDictations.isEmpty && !configuringShortcut
+    }
+
+    /// Installs a newer release by itself, waiting until Parra is idle. If that fails, the menu
+    /// and Settings offer the release page instead, and the next check tries again.
+    private func installUpdate(_ update: ReleaseUpdates.Update) {
+        updateStatus = .updating
+        AutoUpdate.prepare(update.diskImage) { [weak self] app in
+            guard let self else { return }
+            guard let app else { self.updateStatus = .installFailed(update.page); return }
+            self.launchUpdate(app, page: update.page)
+        }
+    }
+
+    private func launchUpdate(_ app: URL, page: URL) {
+        guard isIdle else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in self?.launchUpdate(app, page: page) }
+            return
+        }
+        AutoUpdate.launch(app) { [weak self] launched in
+            if !launched { self?.updateStatus = .installFailed(page) }
         }
     }
 
