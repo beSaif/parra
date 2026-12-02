@@ -21,7 +21,8 @@ struct SetupProbe {
 
     /// Whether Parra can record, paste, and transcribe.
     var isComplete: Bool {
-        microphone() == .authorized && canPaste() && Harness.allCases.contains { readiness($0) == .ready }
+        microphone() == .authorized && canPaste()
+            && (OpenAIKey.exists || Harness.allCases.contains { readiness($0) == .ready })
     }
 }
 
@@ -33,6 +34,15 @@ final class Onboarding: NSObject, NSWindowDelegate {
         var shortcut: () -> Shortcut
         var harness: () -> Harness
         var chooseHarness: (Harness) -> Void
+        /// Whether dictation uses the person's own OpenAI API key instead of a free harness.
+        var usesOpenAIKey: () -> Bool
+        var hasOpenAIKey: () -> Bool
+        /// Saves a pasted key and switches dictation to it. False if the Keychain refused it.
+        var saveOpenAIKey: (String) -> Bool
+        /// Switches dictation to the key saved earlier.
+        var useOpenAIKey: () -> Void
+        /// Goes back to the free harness, keeping any saved key.
+        var useFreeHarness: () -> Void
         var finish: () -> Void
         var close: () -> Void
     }
@@ -40,12 +50,15 @@ final class Onboarding: NSObject, NSWindowDelegate {
     private struct State: Equatable {
         var microphone: AVAuthorizationStatus
         var canPaste: Bool
-        var readiness: [Harness: Harness.Readiness]
-        var harness: Harness
+        var services: ServiceRows.State
         var shortcut: Shortcut
 
-        func isReady(_ harness: Harness) -> Bool { readiness[harness] == .ready }
-        var anyReady: Bool { Harness.allCases.contains(where: isReady) }
+        var harness: Harness { services.harness }
+        var readiness: [Harness: Harness.Readiness] { services.readiness }
+        var usesKey: Bool { services.usesKey }
+        func isReady(_ harness: Harness) -> Bool { services.isReady(harness) }
+        var anyReady: Bool { services.anyReady }
+        var canDictate: Bool { anyReady || usesKey }
     }
 
     private static let bodyWidth: CGFloat = 576
@@ -62,6 +75,16 @@ final class Onboarding: NSObject, NSWindowDelegate {
     private let backButton = NSButton(title: "Back", target: nil, action: nil)
     private let nextButton = NSButton(title: "Continue", target: nil, action: nil)
     private var state: State?
+    private lazy var services = ServiceRows(width: Self.bodyWidth, actions: ServiceRows.Actions(
+        chooseHarness: { [unowned self] in
+            self.hooks.chooseHarness($0)
+            self.hooks.useFreeHarness()
+        },
+        useKey: { [unowned self] in self.hooks.useOpenAIKey() },
+        saveKey: { [unowned self] in self.hooks.saveOpenAIKey($0) },
+        removeKey: nil,
+        changed: { [unowned self] in self.refresh() }
+    ))
     private var refresher: Timer?
 
     var scene: Scene? { stage.subviews.first as? Scene }
@@ -112,8 +135,10 @@ final class Onboarding: NSObject, NSWindowDelegate {
         let readiness = page == .harness
             ? Dictionary(uniqueKeysWithValues: Harness.allCases.map { ($0, probe.readiness($0)) })
             : [:]
-        return State(microphone: probe.microphone(), canPaste: probe.canPaste(), readiness: readiness,
-                     harness: hooks.harness(), shortcut: hooks.shortcut())
+        let services = ServiceRows.State(readiness: readiness, harness: hooks.harness(),
+                                         usesKey: page == .harness && hooks.usesOpenAIKey(),
+                                         hasKey: page == .harness && hooks.hasOpenAIKey())
+        return State(microphone: probe.microphone(), canPaste: probe.canPaste(), services: services, shortcut: hooks.shortcut())
     }
 
     private func refresh() {
@@ -121,7 +146,7 @@ final class Onboarding: NSObject, NSWindowDelegate {
         // Default to a harness that works, so a Codex-only Mac doesn't stay set to Claude Code.
         if page == .harness, !next.isReady(next.harness), let ready = Harness.allCases.first(where: next.isReady) {
             hooks.chooseHarness(ready)
-            next.harness = ready
+            next.services.harness = ready
         }
         guard next != state else { return }
         let gainedAccess = state.map {
@@ -220,6 +245,7 @@ final class Onboarding: NSObject, NSWindowDelegate {
 
     @objc private func goNext() {
         guard let next = Page(rawValue: page.rawValue + 1) else {
+            guard services.saveTypedKey() else { return }
             hooks.finish()
             window.close()
             return
@@ -243,7 +269,8 @@ final class Onboarding: NSObject, NSWindowDelegate {
         case .accessibility: return PrivacyScene(.accessibility, granted: state.canPaste)
         case .shortcut: return ShortcutScene(shortcut: state.shortcut)
         case .harness:
-            if state.anyReady { return HarnessScene(step: .ready(state.harness)) }
+            if state.usesKey { return HarnessScene(step: .ready("OpenAI API", detail: "Your key")) }
+            if state.anyReady { return HarnessScene(step: .ready(state.harness.rawValue, detail: "Signed in")) }
             // Show the step closest to working: a sign-in beats an install.
             let candidates = [state.harness] + Harness.allCases.filter { $0 != state.harness }
             if let signedOut = candidates.first(where: { state.readiness[$0] == .signedOut }) {
@@ -301,71 +328,25 @@ final class Onboarding: NSObject, NSWindowDelegate {
                 heading(shortcut.usesCapsLock ? "Tap Caps Lock to talk" : "\(hold) to talk"),
                 paragraph(shortcut.usesCapsLock ? "Tap again to stop. Your words appear at your cursor."
                                                 : "Let go to stop. Your words appear at your cursor."),
-                hint("keyboard", "Change it any time from Parra’s menu bar icon.")
+                hint("keyboard", "Change it any time in Parra’s Settings.")
             ]
 
         case .harness:
-            let ready = state.anyReady
+            let ready = state.canDictate
             var views: [NSView] = [
                 heading(ready ? "You’re all set" : "Install Claude Code or Codex"),
-                paragraph(ready ? "\(hold) in any app to dictate." : "Parra needs one of them to turn speech into text.")
+                paragraph(ready ? "\(hold) in any app to dictate." : "Parra needs one of them to turn speech into text. It’s free with your subscription.")
             ]
-            views += Harness.allCases.map { harnessRow($0, state) }
+            views += services.harnessRows(state.services)
             if !ready {
                 views.append(callout("exclamationmark.triangle.fill",
                                      "Parra won’t work until one is installed and signed in. Paste a command into Terminal and press Return.",
                                      .systemOrange))
                 views.append(button("Open Terminal", #selector(openTerminal)))
             }
+            views += services.keyRows(state.services)
             return views
         }
-    }
-
-    private func harnessRow(_ harness: Harness, _ state: State) -> NSView {
-        let readiness = state.readiness[harness] ?? .notInstalled
-        let radio = NSButton(radioButtonWithTitle: harness.rawValue, target: self, action: #selector(chooseHarness(_:)))
-        radio.font = .systemFont(ofSize: 13, weight: .semibold)
-        radio.identifier = NSUserInterfaceItemIdentifier(harness.rawValue)
-        radio.isEnabled = readiness == .ready
-        radio.state = readiness == .ready && state.harness == harness ? .on : .off
-        let label: String, colour: NSColor
-        switch readiness {
-        case .ready: (label, colour) = ("Ready", .systemGreen)
-        case .signedOut: (label, colour) = ("Not signed in", .systemOrange)
-        case .notInstalled: (label, colour) = ("Not installed", .secondaryLabelColor)
-        }
-        let badge = NSTextField(labelWithString: label)
-        badge.font = .systemFont(ofSize: 12, weight: .medium)
-        badge.textColor = colour
-        let top = NSStackView()
-        top.addView(radio, in: .leading)
-        top.addView(caption(harness.account), in: .leading)
-        top.addView(badge, in: .trailing)
-        var lines: [NSView] = [top]
-        // Once one harness works, the other needs no instructions.
-        if !state.anyReady {
-            let command = readiness == .signedOut ? harness.signInCommand : harness.installCommand
-            let field = NSTextField(labelWithString: command)
-            field.font = .monospacedSystemFont(ofSize: 11.5, weight: .regular)
-            field.isSelectable = true
-            field.lineBreakMode = .byTruncatingMiddle
-            field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-            let copy = CopyButton(title: "Copy", target: self, action: #selector(copyCommand(_:)))
-            copy.command = command
-            copy.bezelStyle = .rounded
-            copy.controlSize = .small
-            let commandRow = NSStackView()
-            commandRow.addView(caption(readiness == .signedOut ? "Sign in:" : "Install:"), in: .leading)
-            commandRow.addView(Card(field, padding: NSEdgeInsets(top: 4, left: 8, bottom: 4, right: 8)), in: .leading)
-            commandRow.addView(copy, in: .trailing)
-            lines.append(commandRow)
-        }
-        let column = NSStackView(views: lines)
-        column.orientation = .vertical
-        column.alignment = .leading
-        column.spacing = 8
-        lines.forEach { $0.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true }
-        return fullWidth(Card(column, padding: NSEdgeInsets(top: 10, left: 12, bottom: 10, right: 12)))
     }
 
     // MARK: - Actions
@@ -381,19 +362,6 @@ final class Onboarding: NSObject, NSWindowDelegate {
     }
 
     @objc private func openAccessibility() { PasteAccess.request() }
-
-    @objc private func chooseHarness(_ sender: NSButton) {
-        guard let name = sender.identifier?.rawValue, let harness = Harness(rawValue: name) else { return }
-        hooks.chooseHarness(harness)
-        refresh()
-    }
-
-    @objc private func copyCommand(_ sender: CopyButton) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(sender.command, forType: .string)
-        sender.title = "Copied"
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak sender] in sender?.title = "Copy" }
-    }
 
     @objc private func openTerminal() {
         NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Utilities/Terminal.app"))
@@ -493,41 +461,6 @@ final class Onboarding: NSObject, NSWindowDelegate {
         view.translatesAutoresizingMaskIntoConstraints = false
         view.widthAnchor.constraint(equalToConstant: Self.bodyWidth).isActive = true
         return view
-    }
-}
-
-private final class CopyButton: NSButton {
-    var command = ""
-}
-
-/// A rounded panel drawn at display time, so its colours follow light and dark mode.
-private final class Card: NSView {
-    private let tint: NSColor
-    private let border: NSColor
-
-    init(_ content: NSView, tint: NSColor = NSColor.labelColor.withAlphaComponent(0.04),
-         border: NSColor = .separatorColor, padding: NSEdgeInsets) {
-        self.tint = tint
-        self.border = border
-        super.init(frame: .zero)
-        content.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(content)
-        NSLayoutConstraint.activate([
-            content.topAnchor.constraint(equalTo: topAnchor, constant: padding.top),
-            content.leadingAnchor.constraint(equalTo: leadingAnchor, constant: padding.left),
-            content.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -padding.right),
-            content.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -padding.bottom)
-        ])
-    }
-
-    required init?(coder: NSCoder) { nil }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let path = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 8, yRadius: 8)
-        tint.setFill()
-        path.fill()
-        border.setStroke()
-        path.stroke()
     }
 }
 

@@ -130,7 +130,7 @@ struct CodexVoice: TranscriptionHarness {
         return request
     }
 
-    private static func appendWAV(_ audio: Data, to output: inout Data) {
+    static func appendWAV(_ audio: Data, to output: inout Data) {
         func appendInteger<T: FixedWidthInteger>(_ value: T) {
             withUnsafeBytes(of: value.littleEndian) { output.append(contentsOf: $0) }
         }
