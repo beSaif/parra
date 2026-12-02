@@ -62,6 +62,10 @@ enum SelfInstall {
     /// The disk image this copy came from. A translocated copy hides its real path, so look for a
     /// read-only volume with Parra at its top level.
     private static func diskImageVolume() -> URL? {
+        // Opened straight from the disk (as updates are), the path names it, even when an older
+        // Parra disk is also mounted.
+        let parent = Bundle.main.bundleURL.standardizedFileURL.deletingLastPathComponent()
+        if parent.deletingLastPathComponent().path == "/Volumes" { return parent }
         let name = Bundle.main.bundleURL.lastPathComponent
         let volumes = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [.volumeIsReadOnlyKey],
                                                             options: [.skipHiddenVolumes]) ?? []

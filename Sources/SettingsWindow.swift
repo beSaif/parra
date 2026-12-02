@@ -15,12 +15,16 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         var selectShortcut: (Shortcut) -> Void
         var recordShortcut: () -> Void
         var removeShortcut: (Shortcut) -> Void
+        var updateStatus: () -> UpdateStatus
+        var checkForUpdates: () -> Void
+        var openReleasePage: (URL) -> Void
     }
 
     private struct State: Equatable {
         var services: ServiceRows.State
         var shortcut: Shortcut?
         var customShortcuts: [Shortcut]
+        var updateStatus: UpdateStatus
     }
 
     private static let bodyWidth: CGFloat = 500
@@ -30,6 +34,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private let body = NSStackView()
     private var state: State?
     private var refresher: Timer?
+    private var releasePage: URL?
     private lazy var services = ServiceRows(width: Self.bodyWidth, actions: ServiceRows.Actions(
         chooseHarness: { [unowned self] in self.hooks.chooseHarness($0) },
         useKey: { [unowned self] in self.hooks.useOpenAIKey() },
@@ -78,7 +83,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     private func currentState() -> State {
-        State(services: hooks.services(), shortcut: hooks.shortcut(), customShortcuts: hooks.customShortcuts())
+        State(services: hooks.services(), shortcut: hooks.shortcut(), customShortcuts: hooks.customShortcuts(),
+              updateStatus: hooks.updateStatus())
     }
 
     private func refresh() {
@@ -106,6 +112,9 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         views += section("Shortcut", "Hold a shortcut while you talk, or tap Caps Lock to start and stop.")
         views.append(shortcutCard(state))
         views.append(button("Record New Shortcut…", #selector(recordShortcut)))
+        views.append(spacer())
+        views += section("Updates", "Parra installs new versions by itself when you're not dictating.")
+        views.append(updateCard(state.updateStatus))
         views.forEach(body.addArrangedSubview)
         fitWindow()
     }
@@ -125,6 +134,33 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         column.spacing = 8
         lines.forEach { $0.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true }
         let card = Card(column, padding: NSEdgeInsets(top: 10, left: 12, bottom: 10, right: 12))
+        card.translatesAutoresizingMaskIntoConstraints = false
+        card.widthAnchor.constraint(equalToConstant: Self.bodyWidth).isActive = true
+        return card
+    }
+
+    private func updateCard(_ status: UpdateStatus) -> NSView {
+        let version = NSTextField(labelWithString: "Parra " + ReleaseUpdates.versionLabel())
+        version.font = .systemFont(ofSize: 13, weight: .semibold)
+        let detail = caption(status.label)
+        let text = NSStackView(views: [version, detail])
+        text.orientation = .vertical
+        text.alignment = .leading
+        text.spacing = 2
+        let line = NSStackView()
+        line.addView(text, in: .leading)
+        switch status {
+        case .unavailable:
+            break
+        case .installFailed(let page):
+            releasePage = page
+            line.addView(smallButton("Download…", #selector(openReleasePage)), in: .trailing)
+        default:
+            let check = smallButton("Check Now", #selector(checkForUpdates))
+            check.isEnabled = !status.isBusy
+            line.addView(check, in: .trailing)
+        }
+        let card = Card(line, padding: NSEdgeInsets(top: 10, left: 12, bottom: 10, right: 12))
         card.translatesAutoresizingMaskIntoConstraints = false
         card.widthAnchor.constraint(equalToConstant: Self.bodyWidth).isActive = true
         return card
@@ -173,6 +209,15 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         redraw()
     }
 
+    @objc private func checkForUpdates() {
+        hooks.checkForUpdates()
+        redraw()
+    }
+
+    @objc private func openReleasePage() {
+        if let releasePage { hooks.openReleasePage(releasePage) }
+    }
+
     @objc private func recordShortcut() {
         hooks.recordShortcut()
         redraw()
@@ -196,6 +241,12 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private func button(_ title: String, _ action: Selector) -> NSButton {
         let button = NSButton(title: title, target: self, action: action)
         button.bezelStyle = .rounded
+        return button
+    }
+
+    private func smallButton(_ title: String, _ action: Selector) -> NSButton {
+        let button = button(title, action)
+        button.controlSize = .small
         return button
     }
 
