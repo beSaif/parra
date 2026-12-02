@@ -54,3 +54,7 @@ Audio stays in memory and goes only to the service you picked. Parra stores your
 ```
 
 Needs Apple's Command Line Tools (and Python 3.10+ for the DMG). Builds sign with the **Parra Self-Signed** certificate when it's in your keychain, so macOS keeps Parra's permissions across rebuilds and updates; set `PARRA_SIGN_IDENTITY` to use a different identity. Pushes to `master` build the DMG, publish a GitHub release and deploy `website/` to GitHub Pages. The release workflow signs with the `PARRA_SIGNING_CERTIFICATE` and `PARRA_SIGNING_CERTIFICATE_PASSWORD` secrets and fails without them; `make-signing-certificate.sh` prints the commands to set them.
+
+## License
+
+[MIT](LICENSE)
